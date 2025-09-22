@@ -1,0 +1,90 @@
+{
+  "app": {
+    "name": "3D Flight Tracker - Tehran",
+    "version": "1.0.0",
+    "description": "Professional 3D flight tracking application using Google Maps 3D Beta",
+    "author": "Flight Tracker Team"
+  },
+  "map": {
+    "center": {
+      "lat": 35.6892,
+      "lng": 51.3890,
+      "name": "Tehran, Iran"
+    },
+    "default_range": 50000,
+    "default_tilt": 60,
+    "default_heading": 0,
+    "mode": "hybrid"
+  },
+  "flight_tracking": {
+    "update_interval": 10000,
+    "max_flights": 50,
+    "flight_timeout": 60000,
+    "simulation": {
+      "enabled": true,
+      "min_flights": 5,
+      "max_flights": 15,
+      "altitude_range": {
+        "min": 5000,
+        "max": 35000
+      },
+      "speed_range": {
+        "min": 200,
+        "max": 1000
+      }
+    }
+  },
+  "airplane_models": {
+    "sources": [
+      {
+        "name": "Commercial Aircraft",
+        "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Box/glTF-Binary/Box.glb",
+        "type": "commercial",
+        "scale": 100
+      },
+      {
+        "name": "Military Aircraft",
+        "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Duck/glTF-Binary/Duck.glb",
+        "type": "military",
+        "scale": 80
+      },
+      {
+        "name": "Drone Aircraft",
+        "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Avocado/glTF-Binary/Avocado.glb",
+        "type": "drone",
+        "scale": 60
+      }
+    ],
+    "fallback_models": [
+      "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Box/glTF-Binary/Box.glb"
+    ]
+  },
+  "ui": {
+    "theme": {
+      "primary_color": "#00d4ff",
+      "secondary_color": "#00ff88",
+      "background_color": "rgba(0, 0, 0, 0.8)",
+      "text_color": "#ffffff"
+    },
+    "mobile_optimized": true,
+    "responsive_breakpoint": 768
+  },
+  "api": {
+    "google_maps": {
+      "key": "AIzaSyA6myHzS10YXdcazAFalmXvDkrYCp5cLc8",
+      "version": "beta",
+      "libraries": ["maps3d"]
+    },
+    "flight_data_sources": [
+      "https://data-cloud.flightradar24.com/zones/fcgi/js",
+      "https://opensky-network.org/api/states/all",
+      "https://adsbexchange.com/api/aircraft/"
+    ]
+  },
+  "performance": {
+    "webgl2_enabled": true,
+    "three_js_version": "r128",
+    "max_fps": 60,
+    "lod_enabled": true
+  }
+}

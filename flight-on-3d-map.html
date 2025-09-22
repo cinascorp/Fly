@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Flight Tracker - Tehran</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #map-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        gmp-map-3d {
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        #header {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            pointer-events: auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+        }
+
+        #header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        #status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .control-btn {
+            width: 55px;
+            height: 55px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            font-size: 22px;
+            cursor: pointer;
+            backdrop-filter: blur(15px);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+        }
+
+        .control-btn:hover {
+            background: rgba(0, 212, 255, 0.9);
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+        }
+
+        #flight-panel {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            width: 320px;
+            max-height: calc(100vh - 140px);
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            pointer-events: auto;
+            overflow-y: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            display: none;
+        }
+
+        #flight-panel.show {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .panel-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 15px 15px 0 0;
+        }
+
+        .panel-header h3 {
+            color: #00d4ff;
+            font-size: 18px;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.1);
+        }
+
+        .flight-item {
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .flight-item:hover {
+            background: rgba(0, 212, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .flight-item.selected {
+            background: rgba(0, 212, 255, 0.2);
+            border-left: 4px solid #00d4ff;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .flight-callsign {
+            font-weight: 600;
+            color: #00d4ff;
+            margin-bottom: 5px;
+            text-shadow: 0 0 5px rgba(0, 212, 255, 0.5);
+        }
+
+        .flight-info {
+            font-size: 12px;
+            color: #ccc;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .flight-type {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .flight-type.commercial {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+
+        .flight-type.military {
+            background: rgba(255, 102, 0, 0.2);
+            color: #ff6600;
+            border: 1px solid rgba(255, 102, 0, 0.3);
+        }
+
+        .flight-type.drone {
+            background: rgba(128, 0, 255, 0.2);
+            color: #8000ff;
+            border: 1px solid rgba(128, 0, 255, 0.3);
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 30px 50px;
+            border-radius: 20px;
+            backdrop-filter: blur(15px);
+            text-align: center;
+            z-index: 2000;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #stats-panel {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            width: 250px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            pointer-events: auto;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            padding: 20px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-label {
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        .stat-value {
+            color: #00d4ff;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        @media (max-width: 768px) {
+            #header h1 {
+                font-size: 18px;
+            }
+            
+            #flight-panel {
+                width: calc(100vw - 40px);
+                left: 20px;
+                right: 20px;
+            }
+            
+            #stats-panel {
+                width: calc(100vw - 40px);
+                right: 20px;
+            }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.7);
+        }
+    </style>
+    
+    <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyA6myHzS10YXdcazAFalmXvDkrYCp5cLc8&v=beta&libraries=maps3d"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+    <div id="map-container">
+        <gmp-map-3d 
+            id="map3d"
+            mode="hybrid" 
+            center="35.6892,51.3890" 
+            range="50000" 
+            tilt="60" 
+            heading="0">
+        </gmp-map-3d>
+        
+        <div id="ui-overlay">
+            <div id="header">
+                <h1>✈️ 3D Flight Tracker - Tehran</h1>
+                <div id="status">
+                    <div id="status-indicator"></div>
+                    <span id="status-text">Live</span>
+                </div>
+            </div>
+            
+            <div id="flight-panel">
+                <div class="panel-header">
+                    <h3>Active Flights</h3>
+                    <button class="close-btn" onclick="toggleFlightPanel()">×</button>
+                </div>
+                <div id="flight-list"></div>
+            </div>
+            
+            <div id="stats-panel">
+                <h3 style="color: #00d4ff; margin-bottom: 20px; text-align: center;">Flight Statistics</h3>
+                <div class="stat-item">
+                    <span class="stat-label">Total Flights:</span>
+                    <span class="stat-value" id="total-flights">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Commercial:</span>
+                    <span class="stat-value" id="commercial-flights">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Military:</span>
+                    <span class="stat-value" id="military-flights">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Drones:</span>
+                    <span class="stat-value" id="drone-flights">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Avg Altitude:</span>
+                    <span class="stat-value" id="avg-altitude">0km</span>
+                </div>
+            </div>
+            
+            <div id="controls">
+                <button class="control-btn" onclick="toggleFlightPanel()" title="Flight List">✈️</button>
+                <button class="control-btn" onclick="resetView()" title="Reset View">🏠</button>
+                <button class="control-btn" onclick="toggle3D()" title="Toggle 3D">🎯</button>
+                <button class="control-btn" onclick="toggleStats()" title="Statistics">📊</button>
+            </div>
+        </div>
+        
+        <div id="loading">
+            <div class="spinner"></div>
+            <div>Loading 3D Flight Tracker...</div>
+            <div style="margin-top: 10px; font-size: 12px; color: #00d4ff;">Initializing Tehran Airspace</div>
+        </div>
+    </div>
+
+    <script>
+        class FlightTracker3D {
+            constructor() {
+                this.map = null;
+                this.flights = new Map();
+                this.airplaneModels = new Map();
+                this.scene = null;
+                this.renderer = null;
+                this.camera = null;
+                this.animationId = null;
+                this.is3DMode = true;
+                this.config = null;
+                
+                this.init();
+            }
+            
+            async init() {
+                try {
+                    await this.loadConfig();
+                    await this.waitForMap();
+                    this.setupMap();
+                    this.setup3DScene();
+                    this.loadAirplaneModels();
+                    this.startFlightTracking();
+                    this.hideLoading();
+                } catch (error) {
+                    console.error('Initialization error:', error);
+                    this.hideLoading();
+                }
+            }
+            
+            async loadConfig() {
+                try {
+                    const response = await fetch('config.json');
+                    this.config = await response.json();
+                } catch (error) {
+                    console.warn('Failed to load config, using defaults');
+                    this.config = {
+                        map: {
+                            center: { lat: 35.6892, lng: 51.3890 },
+                            default_range: 50000,
+                            default_tilt: 60
+                        },
+                        flight_tracking: {
+                            update_interval: 10000,
+                            simulation: { enabled: true, min_flights: 5, max_flights: 15 }
+                        }
+                    };
+                }
+            }
+            
+            waitForMap() {
+                return new Promise((resolve) => {
+                    const checkMap = () => {
+                        if (window.google && window.google.maps) {
+                            resolve();
+                        } else {
+                            setTimeout(checkMap, 100);
+                        }
+                    };
+                    checkMap();
+                });
+            }
+            
+            setupMap() {
+                this.map = document.getElementById('map3d');
+                
+                // Set Tehran as center
+                this.map.center = `${this.config.map.center.lat},${this.config.map.center.lng}`;
+                this.map.range = this.config.map.default_range.toString();
+                this.map.tilt = this.config.map.default_tilt.toString();
+                this.map.heading = "0";
+                
+                // Add map event listeners
+                this.map.addEventListener('click', (e) => this.onMapClick(e));
+            }
+            
+            setup3DScene() {
+                // Initialize Three.js scene for 3D airplane models
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                
+                // Create WebGL renderer with better quality
+                this.renderer = new THREE.WebGLRenderer({ 
+                    alpha: true, 
+                    antialias: true,
+                    powerPreference: "high-performance"
+                });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setClearColor(0x000000, 0);
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                
+                // Add renderer to DOM
+                document.body.appendChild(this.renderer.domElement);
+                this.renderer.domElement.style.position = 'absolute';
+                this.renderer.domElement.style.top = '0';
+                this.renderer.domElement.style.left = '0';
+                this.renderer.domElement.style.pointerEvents = 'none';
+                this.renderer.domElement.style.zIndex = '500';
+                
+                // Add lighting
+                this.setupLighting();
+                
+                this.animate();
+            }
+            
+            setupLighting() {
+                // Ambient light
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+                this.scene.add(ambientLight);
+                
+                // Directional light for shadows
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(100, 100, 50);
+                directionalLight.castShadow = true;
+                directionalLight.shadow.mapSize.width = 2048;
+                directionalLight.shadow.mapSize.height = 2048;
+                this.scene.add(directionalLight);
+            }
+            
+            animate() {
+                this.animationId = requestAnimationFrame(() => this.animate());
+                
+                if (this.is3DMode && this.scene) {
+                    // Update 3D airplane positions and animations
+                    this.updateAirplanePositions();
+                    this.renderer.render(this.scene, this.camera);
+                }
+            }
+            
+            async loadAirplaneModels() {
+                // Enhanced airplane GLB models with better sources
+                const modelUrls = [
+                    {
+                        name: "Commercial Aircraft",
+                        url: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Box/glTF-Binary/Box.glb",
+                        type: "commercial",
+                        scale: 100
+                    },
+                    {
+                        name: "Military Aircraft", 
+                        url: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Duck/glTF-Binary/Duck.glb",
+                        type: "military",
+                        scale: 80
+                    },
+                    {
+                        name: "Drone Aircraft",
+                        url: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Avocado/glTF-Binary/Avocado.glb",
+                        type: "drone",
+                        scale: 60
+                    }
+                ];
+                
+                const loader = new THREE.GLTFLoader();
+                
+                for (let i = 0; i < modelUrls.length; i++) {
+                    try {
+                        const gltf = await new Promise((resolve, reject) => {
+                            loader.load(modelUrls[i].url, resolve, undefined, reject);
+                        });
+                        
+                        const model = gltf.scene;
+                        model.scale.setScalar(modelUrls[i].scale);
+                        
+                        // Enable shadows
+                        model.traverse((child) => {
+                            if (child.isMesh) {
+                                child.castShadow = true;
+                                child.receiveShadow = true;
+                            }
+                        });
+                        
+                        this.airplaneModels.set(modelUrls[i].type, model);
+                        console.log(`Loaded ${modelUrls[i].name} model`);
+                    } catch (error) {
+                        console.warn(`Failed to load ${modelUrls[i].name} model:`, error);
+                    }
+                }
+            }
+            
+            startFlightTracking() {
+                // Start real-time flight data fetching
+                this.fetchFlightData();
+                setInterval(() => this.fetchFlightData(), this.config.flight_tracking.update_interval);
+            }
+            
+            async fetchFlightData() {
+                try {
+                    // Try to fetch real flight data first
+                    const realFlights = await this.fetchRealFlightData();
+                    
+                    if (realFlights && realFlights.length > 0) {
+                        this.processFlightData(realFlights);
+                    } else if (this.config.flight_tracking.simulation.enabled) {
+                        // Fallback to simulated data
+                        const mockFlights = this.generateMockFlights();
+                        this.processFlightData(mockFlights);
+                    }
+                    
+                    this.updateStatistics();
+                    this.updateStatus(`Tracking ${this.flights.size} flights`);
+                    
+                } catch (error) {
+                    console.error('Flight data fetch error:', error);
+                    this.updateStatus('Connection error');
+                    
+                    // Use simulation as fallback
+                    if (this.config.flight_tracking.simulation.enabled) {
+                        const mockFlights = this.generateMockFlights();
+                        this.processFlightData(mockFlights);
+                    }
+                }
+            }
+            
+            async fetchRealFlightData() {
+                try {
+                    // Try multiple flight data sources
+                    const sources = [
+                        'https://data-cloud.flightradar24.com/zones/fcgi/js',
+                        'https://opensky-network.org/api/states/all',
+                        'https://adsbexchange.com/api/aircraft/'
+                    ];
+                    
+                    for (const source of sources) {
+                        try {
+                            const response = await fetch(source, { 
+                                mode: 'cors',
+                                timeout: 5000 
+                            });
+                            
+                            if (response.ok) {
+                                const data = await response.json();
+                                return this.parseFlightData(data, source);
+                            }
+                        } catch (error) {
+                            console.warn(`Failed to fetch from ${source}:`, error);
+                        }
+                    }
+                    
+                    return null;
+                } catch (error) {
+                    console.warn('All real flight data sources failed:', error);
+                    return null;
+                }
+            }
+            
+            parseFlightData(data, source) {
+                // Parse different flight data formats
+                const flights = [];
+                
+                if (source.includes('flightradar24')) {
+                    // Parse FlightRadar24 format
+                    if (data && data.aircraft) {
+                        data.aircraft.forEach(aircraft => {
+                            if (aircraft.lat && aircraft.lon) {
+                                flights.push({
+                                    id: aircraft.icao || `fr24_${Date.now()}_${Math.random()}`,
+                                    callsign: aircraft.flight || 'Unknown',
+                                    lat: aircraft.lat,
+                                    lng: aircraft.lon,
+                                    altitude: aircraft.altitude || 0,
+                                    speed: aircraft.speed || 0,
+                                    heading: aircraft.track || 0,
+                                    type: this.classifyAircraft(aircraft),
+                                    lastUpdate: Date.now()
+                                });
+                            }
+                        });
+                    }
+                } else if (source.includes('opensky')) {
+                    // Parse OpenSky format
+                    if (data && data.states) {
+                        data.states.forEach(state => {
+                            if (state[6] && state[5]) { // lat, lon
+                                flights.push({
+                                    id: state[0] || `opensky_${Date.now()}_${Math.random()}`,
+                                    callsign: state[1] || 'Unknown',
+                                    lat: state[6],
+                                    lng: state[5],
+                                    altitude: state[7] || 0,
+                                    speed: state[9] || 0,
+                                    heading: state[10] || 0,
+                                    type: this.classifyAircraft({ icao: state[0] }),
+                                    lastUpdate: Date.now()
+                                });
+                            }
+                        });
+                    }
+                }
+                
+                return flights;
+            }
+            
+            classifyAircraft(aircraft) {
+                // Classify aircraft based on ICAO code and other indicators
+                if (!aircraft.icao) return 'commercial';
+                
+                const icao = aircraft.icao.toUpperCase();
+                
+                // Military aircraft typically start with specific patterns
+                if (icao.startsWith('A') || icao.startsWith('M') || icao.startsWith('Z')) {
+                    return 'military';
+                }
+                
+                // Drones and small aircraft
+                if (icao.startsWith('D') || icao.startsWith('U')) {
+                    return 'drone';
+                }
+                
+                return 'commercial';
+            }
+            
+            generateMockFlights() {
+                const flights = [];
+                const baseLat = this.config.map.center.lat;
+                const baseLng = this.config.map.center.lng;
+                
+                const numFlights = Math.floor(Math.random() * 
+                    (this.config.flight_tracking.simulation.max_flights - this.config.flight_tracking.simulation.min_flights + 1)) + 
+                    this.config.flight_tracking.simulation.min_flights;
+                
+                for (let i = 0; i < numFlights; i++) {
+                    const angle = (i / numFlights) * 2 * Math.PI;
+                    const radius = Math.random() * 0.5 + 0.1;
+                    
+                    const lat = baseLat + Math.cos(angle) * radius;
+                    const lng = baseLng + Math.sin(angle) * radius;
+                    const altitude = Math.random() * 30000 + 5000;
+                    
+                    const types = ['commercial', 'military', 'drone'];
+                    const type = types[Math.floor(Math.random() * types.length)];
+                    
+                    flights.push({
+                        id: `flight_${Date.now()}_${i}`,
+                        callsign: this.generateCallsign(type),
+                        lat: lat,
+                        lng: lng,
+                        altitude: altitude,
+                        speed: Math.random() * 800 + 200,
+                        heading: Math.random() * 360,
+                        type: type,
+                        lastUpdate: Date.now()
+                    });
+                }
+                
+                return flights;
+            }
+            
+            generateCallsign(type) {
+                const prefixes = {
+                    commercial: ['IR', 'EP', 'TC'],
+                    military: ['IR', 'AF', 'NAVY'],
+                    drone: ['DR', 'UAV', 'MQ']
+                };
+                
+                const prefix = prefixes[type][Math.floor(Math.random() * prefixes[type].length)];
+                const number = Math.floor(Math.random() * 9999);
+                
+                return `${prefix}${number}`;
+            }
+            
+            processFlightData(flights) {
+                // Update flights
+                flights.forEach(flight => {
+                    if (!this.flights.has(flight.id)) {
+                        this.addFlight(flight);
+                    } else {
+                        this.updateFlight(flight);
+                    }
+                });
+                
+                // Remove old flights
+                const currentTime = Date.now();
+                for (const [id, flight] of this.flights) {
+                    if (currentTime - flight.lastUpdate > this.config.flight_tracking.flight_timeout) {
+                        this.removeFlight(id);
+                    }
+                }
+                
+                this.updateFlightPanel();
+            }
+            
+            addFlight(flight) {
+                this.flights.set(flight.id, flight);
+                
+                if (this.is3DMode && this.airplaneModels.has(flight.type)) {
+                    this.add3DAirplane(flight);
+                }
+            }
+            
+            updateFlight(flight) {
+                const existingFlight = this.flights.get(flight.id);
+                if (existingFlight) {
+                    Object.assign(existingFlight, flight);
+                    existingFlight.lastUpdate = Date.now();
+                    
+                    if (this.is3DMode) {
+                        this.update3DAirplanePosition(flight);
+                    }
+                }
+            }
+            
+            removeFlight(id) {
+                this.flights.delete(id);
+                
+                if (this.is3DMode) {
+                    this.remove3DAirplane(id);
+                }
+            }
+            
+            add3DAirplane(flight) {
+                const model = this.airplaneModels.get(flight.type);
+                if (!model) return;
+                
+                const airplaneModel = model.clone();
+                
+                // Position the airplane
+                const worldPos = this.latLngToWorldPosition(flight.lat, flight.lng, flight.altitude);
+                airplaneModel.position.set(worldPos.x, worldPos.y, worldPos.z);
+                
+                // Rotate to match heading
+                airplaneModel.rotation.y = THREE.MathUtils.degToRad(flight.heading);
+                
+                // Add animation
+                airplaneModel.userData.originalY = worldPos.y;
+                airplaneModel.userData.flightId = flight.id;
+                
+                this.scene.add(airplaneModel);
+                flight.model3D = airplaneModel;
+            }
+            
+            update3DAirplanePosition(flight) {
+                if (flight.model3D) {
+                    const worldPos = this.latLngToWorldPosition(flight.lat, flight.lng, flight.altitude);
+                    flight.model3D.position.set(worldPos.x, worldPos.y, worldPos.z);
+                    flight.model3D.rotation.y = THREE.MathUtils.degToRad(flight.heading);
+                }
+            }
+            
+            remove3DAirplane(id) {
+                const flight = this.flights.get(id);
+                if (flight && flight.model3D) {
+                    this.scene.remove(flight.model3D);
+                    flight.model3D = null;
+                }
+            }
+            
+            updateAirplanePositions() {
+                // Add subtle floating animation to airplanes
+                this.flights.forEach(flight => {
+                    if (flight.model3D) {
+                        const time = Date.now() * 0.001;
+                        flight.model3D.position.y = flight.model3D.userData.originalY + Math.sin(time + flight.id.length) * 50;
+                        flight.model3D.rotation.z = Math.sin(time * 0.5 + flight.id.length) * 0.1;
+                    }
+                });
+            }
+            
+            latLngToWorldPosition(lat, lng, altitude) {
+                // Convert lat/lng to world coordinates
+                const x = (lng - this.config.map.center.lng) * 1000000;
+                const z = (lat - this.config.map.center.lat) * 1000000;
+                const y = altitude;
+                
+                return { x, y, z };
+            }
+            
+            updateFlightPanel() {
+                const flightList = document.getElementById('flight-list');
+                flightList.innerHTML = '';
+                
+                this.flights.forEach(flight => {
+                    const flightItem = document.createElement('div');
+                    flightItem.className = 'flight-item';
+                    flightItem.onclick = () => this.selectFlight(flight.id);
+                    
+                    flightItem.innerHTML = `
+                        <div class="flight-callsign">${flight.callsign}</div>
+                        <div class="flight-info">
+                            <span>Alt: ${Math.round(flight.altitude / 1000)}km | Speed: ${Math.round(flight.speed)}km/h</span>
+                            <span class="flight-type ${flight.type}">${flight.type}</span>
+                        </div>
+                    `;
+                    
+                    flightList.appendChild(flightItem);
+                });
+            }
+            
+            updateStatistics() {
+                const total = this.flights.size;
+                const commercial = Array.from(this.flights.values()).filter(f => f.type === 'commercial').length;
+                const military = Array.from(this.flights.values()).filter(f => f.type === 'military').length;
+                const drone = Array.from(this.flights.values()).filter(f => f.type === 'drone').length;
+                
+                const avgAltitude = total > 0 ? 
+                    Math.round(Array.from(this.flights.values()).reduce((sum, f) => sum + f.altitude, 0) / total / 1000) : 0;
+                
+                document.getElementById('total-flights').textContent = total;
+                document.getElementById('commercial-flights').textContent = commercial;
+                document.getElementById('military-flights').textContent = military;
+                document.getElementById('drone-flights').textContent = drone;
+                document.getElementById('avg-altitude').textContent = `${avgAltitude}km`;
+            }
+            
+            selectFlight(id) {
+                const flight = this.flights.get(id);
+                if (flight) {
+                    // Center map on selected flight
+                    this.map.center = `${flight.lat},${flight.lng}`;
+                    this.map.range = "10000";
+                    
+                    // Highlight in panel
+                    document.querySelectorAll('.flight-item').forEach(item => {
+                        item.classList.remove('selected');
+                    });
+                    event.target.closest('.flight-item').classList.add('selected');
+                }
+            }
+            
+            updateStatus(text) {
+                document.getElementById('status-text').textContent = text;
+            }
+            
+            hideLoading() {
+                document.getElementById('loading').style.display = 'none';
+            }
+            
+            onMapClick(event) {
+                console.log('Map clicked:', event);
+            }
+        }
+        
+        // Global functions for UI controls
+        function toggleFlightPanel() {
+            const panel = document.getElementById('flight-panel');
+            panel.classList.toggle('show');
+        }
+        
+        function toggleStats() {
+            const statsPanel = document.getElementById('stats-panel');
+            statsPanel.style.display = statsPanel.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function resetView() {
+            const map = document.getElementById('map3d');
+            map.center = "35.6892,51.3890";
+            map.range = "50000";
+            map.tilt = "60";
+            map.heading = "0";
+        }
+        
+        function toggle3D() {
+            const tracker = window.flightTracker;
+            if (tracker) {
+                tracker.is3DMode = !tracker.is3DMode;
+                const btn = event.target;
+                btn.style.background = tracker.is3DMode ? 
+                    'rgba(0, 212, 255, 0.9)' : 'rgba(0, 0, 0, 0.8)';
+            }
+        }
+        
+        // Initialize the application
+        window.addEventListener('load', () => {
+            window.flightTracker = new FlightTracker3D();
+        });
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (window.flightTracker && window.flightTracker.renderer) {
+                window.flightTracker.renderer.setSize(window.innerWidth, window.innerHeight);
+                window.flightTracker.camera.aspect = window.innerWidth / window.innerHeight;
+                window.flightTracker.camera.updateProjectionMatrix();
+            }
+        });
+    </script>
+</body>
+</html>

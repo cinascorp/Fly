@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Flight Tracker Demo - Tehran</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 100%);
+        }
+
+        #demo-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #header {
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #00d4ff;
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        #header h1 {
+            font-size: 28px;
+            color: #00d4ff;
+            text-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+            margin-bottom: 10px;
+        }
+
+        #header p {
+            color: #ccc;
+            font-size: 16px;
+        }
+
+        #content {
+            flex: 1;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        #map-section {
+            flex: 2;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            overflow: hidden;
+            position: relative;
+        }
+
+        #map-placeholder {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, #1a1a2e, #16213e);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #00d4ff;
+            font-size: 18px;
+            text-align: center;
+            position: relative;
+        }
+
+        #map-placeholder::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="%2300d4ff" stroke-width="0.5" opacity="0.3"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.1;
+        }
+
+        #map-placeholder .map-content {
+            z-index: 1;
+            position: relative;
+        }
+
+        #map-placeholder .map-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        #controls-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-panel {
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            padding: 20px;
+            color: white;
+        }
+
+        .control-panel h3 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+            font-size: 18px;
+            text-align: center;
+        }
+
+        .demo-button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            color: #00d4ff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .demo-button:hover {
+            background: rgba(0, 212, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .demo-button.active {
+            background: rgba(0, 212, 255, 0.3);
+            border-color: #00d4ff;
+        }
+
+        #flight-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .flight-item {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid #00d4ff;
+            transition: all 0.3s ease;
+        }
+
+        .flight-item:hover {
+            background: rgba(0, 212, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .flight-callsign {
+            font-weight: 600;
+            color: #00d4ff;
+            margin-bottom: 5px;
+        }
+
+        .flight-info {
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00ff88;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        #features-section {
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 15px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            padding: 20px;
+            color: white;
+            margin-top: 20px;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .feature-item {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .feature-item:hover {
+            background: rgba(0, 212, 255, 0.15);
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.2);
+        }
+
+        .feature-icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .feature-title {
+            color: #00d4ff;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .feature-desc {
+            color: #ccc;
+            font-size: 12px;
+        }
+
+        @media (max-width: 768px) {
+            #content {
+                flex-direction: column;
+                padding: 10px;
+            }
+            
+            #header h1 {
+                font-size: 24px;
+            }
+            
+            .feature-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div id="demo-container">
+        <div id="header">
+            <h1>✈️ 3D Flight Tracker Demo</h1>
+            <p>Professional 3D flight tracking application for Tehran airspace</p>
+        </div>
+        
+        <div id="content">
+            <div id="map-section">
+                <div id="map-placeholder">
+                    <div class="map-content">
+                        <div class="map-icon">🗺️</div>
+                        <div>Google Maps 3D Beta Integration</div>
+                        <div style="font-size: 14px; margin-top: 10px; color: #888;">
+                            Tehran Center: 35.6892°N, 51.3890°E
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="controls-section">
+                <div class="control-panel">
+                    <h3>🎮 Demo Controls</h3>
+                    <button class="demo-button" onclick="toggleDemoMode()" id="demo-toggle">
+                        🚀 Start Demo Mode
+                    </button>
+                    <button class="demo-button" onclick="simulateFlights()">
+                        ✈️ Simulate Flights
+                    </button>
+                    <button class="demo-button" onclick="showFeatures()">
+                        ⭐ Show Features
+                    </button>
+                    <button class="demo-button" onclick="resetDemo()">
+                        🔄 Reset Demo
+                    </button>
+                </div>
+                
+                <div class="control-panel">
+                    <h3>📊 Flight Status</h3>
+                    <div style="margin-bottom: 15px;">
+                        <span class="status-indicator"></span>
+                        <span id="status-text">Demo Mode</span>
+                    </div>
+                    <div id="flight-list">
+                        <div class="flight-item">
+                            <div class="flight-callsign">DEMO001</div>
+                            <div class="flight-info">Demo Flight - Tehran Airspace</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-panel">
+                    <h3>⚙️ Configuration</h3>
+                    <div style="font-size: 12px; color: #ccc; line-height: 1.5;">
+                        <div>• Tehran Centered Map</div>
+                        <div>• 3D Google Maps Beta</div>
+                        <div>• WebGL2 Rendering</div>
+                        <div>• Real-time Data Fetching</div>
+                        <div>• Mobile Optimized UI</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="features-section" style="display: none;">
+            <h3 style="color: #00d4ff; text-align: center; margin-bottom: 20px;">🚀 Key Features</h3>
+            <div class="feature-grid">
+                <div class="feature-item">
+                    <div class="feature-icon">🌍</div>
+                    <div class="feature-title">3D Maps</div>
+                    <div class="feature-desc">Google Maps 3D Beta with photorealistic terrain</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">✈️</div>
+                    <div class="feature-title">Flight Tracking</div>
+                    <div class="feature-desc">Real-time aircraft monitoring and visualization</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">🎨</div>
+                    <div class="feature-title">WebGL2</div>
+                    <div class="feature-desc">Hardware-accelerated 3D graphics</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">📱</div>
+                    <div class="feature-title">Mobile Ready</div>
+                    <div class="feature-desc">Responsive design for all devices</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">🔌</div>
+                    <div class="feature-title">API Integration</div>
+                    <div class="feature-desc">Multiple flight data sources</div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon">⚡</div>
+                    <div class="feature-title">Performance</div>
+                    <div class="feature-desc">60 FPS rendering with optimizations</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class FlightTrackerDemo {
+            constructor() {
+                this.isDemoMode = false;
+                this.flights = [];
+                this.demoInterval = null;
+                this.init();
+            }
+            
+            init() {
+                this.updateStatus('Demo Ready');
+                this.generateDemoFlights();
+            }
+            
+            generateDemoFlights() {
+                const callsigns = ['IR1234', 'EP5678', 'TC9012', 'AF3456', 'NAVY789'];
+                const types = ['commercial', 'military', 'drone'];
+                
+                this.flights = callsigns.map((callsign, index) => ({
+                    id: `demo_${index}`,
+                    callsign: callsign,
+                    type: types[index % types.length],
+                    altitude: Math.floor(Math.random() * 30) + 5,
+                    speed: Math.floor(Math.random() * 800) + 200,
+                    status: 'active'
+                }));
+            }
+            
+            startDemoMode() {
+                this.isDemoMode = true;
+                this.updateStatus('Demo Active - Simulating Flights');
+                
+                this.demoInterval = setInterval(() => {
+                    this.updateFlights();
+                    this.updateFlightList();
+                }, 2000);
+            }
+            
+            stopDemoMode() {
+                this.isDemoMode = false;
+                this.updateStatus('Demo Stopped');
+                
+                if (this.demoInterval) {
+                    clearInterval(this.demoInterval);
+                    this.demoInterval = null;
+                }
+            }
+            
+            updateFlights() {
+                this.flights.forEach(flight => {
+                    // Simulate flight changes
+                    flight.altitude += Math.floor(Math.random() * 3) - 1;
+                    flight.altitude = Math.max(5, Math.min(35, flight.altitude));
+                    
+                    flight.speed += Math.floor(Math.random() * 50) - 25;
+                    flight.speed = Math.max(150, Math.min(1000, flight.speed));
+                });
+            }
+            
+            updateFlightList() {
+                const flightList = document.getElementById('flight-list');
+                flightList.innerHTML = '';
+                
+                this.flights.forEach(flight => {
+                    const flightItem = document.createElement('div');
+                    flightItem.className = 'flight-item';
+                    
+                    flightItem.innerHTML = `
+                        <div class="flight-callsign">${flight.callsign}</div>
+                        <div class="flight-info">
+                            Type: ${flight.type} | Alt: ${flight.altitude}km | Speed: ${flight.speed}km/h
+                        </div>
+                    `;
+                    
+                    flightList.appendChild(flightItem);
+                });
+            }
+            
+            simulateFlights() {
+                if (!this.isDemoMode) {
+                    this.startDemoMode();
+                }
+                
+                // Add some random flight events
+                const newFlight = {
+                    id: `demo_${Date.now()}`,
+                    callsign: `IR${Math.floor(Math.random() * 9999)}`,
+                    type: ['commercial', 'military', 'drone'][Math.floor(Math.random() * 3)],
+                    altitude: Math.floor(Math.random() * 30) + 5,
+                    speed: Math.floor(Math.random() * 800) + 200,
+                    status: 'active'
+                };
+                
+                this.flights.push(newFlight);
+                this.updateFlightList();
+                
+                // Remove old flights to keep list manageable
+                if (this.flights.length > 8) {
+                    this.flights.shift();
+                }
+            }
+            
+            updateStatus(text) {
+                document.getElementById('status-text').textContent = text;
+            }
+            
+            reset() {
+                this.stopDemoMode();
+                this.generateDemoFlights();
+                this.updateFlightList();
+                this.updateStatus('Demo Reset');
+            }
+        }
+        
+        // Global functions
+        let demo = new FlightTrackerDemo();
+        
+        function toggleDemoMode() {
+            const button = document.getElementById('demo-toggle');
+            
+            if (demo.isDemoMode) {
+                demo.stopDemoMode();
+                button.textContent = '🚀 Start Demo Mode';
+                button.classList.remove('active');
+            } else {
+                demo.startDemoMode();
+                button.textContent = '⏹️ Stop Demo Mode';
+                button.classList.add('active');
+            }
+        }
+        
+        function simulateFlights() {
+            demo.simulateFlights();
+        }
+        
+        function showFeatures() {
+            const featuresSection = document.getElementById('features-section');
+            featuresSection.style.display = featuresSection.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function resetDemo() {
+            demo.reset();
+            const button = document.getElementById('demo-toggle');
+            button.textContent = '🚀 Start Demo Mode';
+            button.classList.remove('active');
+        }
+        
+        // Add some interactive elements
+        document.addEventListener('DOMContentLoaded', () => {
+            // Add hover effects to map placeholder
+            const mapPlaceholder = document.getElementById('map-placeholder');
+            
+            mapPlaceholder.addEventListener('click', () => {
+                alert('🚀 Full 3D Flight Tracker Application\n\nThis demo shows the interface and features.\nTo see the full application with Google Maps 3D:\n\n1. Open flight-on-3d-map.html\n2. Experience real 3D flight tracking\n3. View Tehran airspace in 3D\n4. Track flights with 3D models');
+            });
+            
+            mapPlaceholder.style.cursor = 'pointer';
+            
+            // Add some initial animation
+            setTimeout(() => {
+                demo.updateStatus('Demo Ready - Click Start Demo Mode');
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
