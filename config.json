@@ -1,0 +1,334 @@
+{
+  "system": {
+    "name": "Military Air Traffic Operations Center",
+    "version": "3.0.0",
+    "description": "Real-time military air traffic monitoring system with ADS-B integration",
+    "classification": "MILITARY_GRADE_SECRET",
+    "lastUpdated": "2024-12-19T12:00:00Z",
+    "securityLevel": "TOP_SECRET",
+    "authorization": "IRAN_AIR_FORCE_COMMAND"
+  },
+  "operations": {
+    "missionTypes": [
+      "REAL_TIME_ADS_B_MONITORING",
+      "MILITARY_AIRCRAFT_TRACKING",
+      "DRONE_DETECTION_AND_NEUTRALIZATION",
+      "THREAT_ASSESSMENT_AND_RESPONSE",
+      "AIRSPACE_DEFENSE_OPERATIONS"
+    ],
+    "threatLevels": [
+      "LOW",
+      "MEDIUM", 
+      "HIGH",
+      "CRITICAL"
+    ],
+    "responseProtocols": [
+      "IMMEDIATE_ENGAGEMENT",
+      "GRADUAL_ESCALATION",
+      "EMERGENCY_OVERRIDE",
+      "FULL_SYSTEM_ACTIVATION",
+      "COUNTERMEASURE_DEPLOYMENT"
+    ]
+  },
+  "dataSources": {
+    "adsb": {
+      "name": "ADS-B.lol Military Feed",
+      "endpoint": "https://api.adsb.lol/v2/mil",
+      "type": "MILITARY_AIRCRAFT_DATA",
+      "updateFrequency": "5",
+      "unit": "seconds",
+      "security": "MILITARY_GRADE",
+      "authentication": "NONE_REQUIRED",
+      "dataFormat": "JSON",
+      "fields": [
+        "icao",
+        "lat",
+        "lon", 
+        "alt",
+        "speed",
+        "track",
+        "type",
+        "registration"
+      ]
+    },
+    "flightradar24": {
+      "name": "FlightRadar24 Civilian Feed",
+      "endpoint": "https://data-cloud.flightradar24.com/zones/fcgi/feed.js",
+      "type": "CIVILIAN_AIRCRAFT_DATA",
+      "updateFrequency": "5",
+      "unit": "seconds",
+      "security": "STANDARD",
+      "authentication": "NONE_REQUIRED",
+      "dataFormat": "JSON",
+      "fields": [
+        "icao",
+        "lat",
+        "lon",
+        "alt",
+        "gs",
+        "track",
+        "type",
+        "registration"
+      ]
+    },
+    "infrared": {
+      "name": "NASA Infrared Camera Network",
+      "type": "THERMAL_DETECTION",
+      "updateFrequency": "1",
+      "unit": "seconds",
+      "security": "MILITARY_GRADE",
+      "authentication": "HARDWARE_BASED",
+      "capabilities": [
+        "THERMAL_SIGNATURE_DETECTION",
+        "LOW_ALTITUDE_THREAT_IDENTIFICATION",
+        "DRONE_THERMAL_PROFILING",
+        "NIGHT_VISION_OPERATIONS"
+      ]
+    }
+  },
+  "detection": {
+    "sensorTypes": [
+      "ADS_B_RECEIVERS",
+      "RADAR_SYSTEMS",
+      "OPTICAL_SURVEILLANCE",
+      "ACOUSTIC_DETECTION",
+      "ELECTROMAGNETIC_SENSORS",
+      "INFRARED_CAMERAS",
+      "RADIO_FREQUENCY_MONITORS"
+    ],
+    "coverage": {
+      "range": "1000.0",
+      "unit": "kilometers",
+      "altitude": {
+        "min": "0",
+        "max": "15000",
+        "unit": "meters"
+      },
+      "accuracy": "99.5",
+      "unit": "percent"
+    },
+    "aiEngine": {
+      "enabled": true,
+      "model": "MILITARY_THREAT_ASSESSMENT_V3",
+      "confidenceThreshold": 0.95,
+      "updateFrequency": "1",
+      "unit": "seconds",
+      "capabilities": [
+        "REAL_TIME_THREAT_ANALYSIS",
+        "AIRCRAFT_TYPE_CLASSIFICATION",
+        "THREAT_LEVEL_CALCULATION",
+        "COUNTERMEASURE_RECOMMENDATION"
+      ]
+    }
+  },
+  "aircraftClassification": {
+    "military": {
+      "color": "#ff6600",
+      "threatLevel": "HIGH",
+      "identification": [
+        "ICAO_CODES_STARTING_WITH_A",
+        "MILITARY_REGISTRATION_PATTERNS",
+        "FLIGHT_PATH_ANOMALIES",
+        "RADIO_SIGNATURE_ANALYSIS"
+      ]
+    },
+    "civilian": {
+      "color": "#00ccff",
+      "threatLevel": "LOW",
+      "identification": [
+        "STANDARD_ICAO_CODES",
+        "CIVILIAN_REGISTRATION",
+        "NORMAL_FLIGHT_PATTERNS",
+        "COMMERCIAL_ROUTES"
+      ]
+    },
+    "commercial": {
+      "color": "#ffcc00",
+      "threatLevel": "LOW",
+      "identification": [
+        "AIRLINE_CODES",
+        "SCHEDULED_FLIGHTS",
+        "STANDARD_ALTITUDES",
+        "REGULAR_ROUTES"
+      ]
+    },
+    "private": {
+      "color": "#cc66ff",
+      "threatLevel": "MEDIUM",
+      "identification": [
+        "PRIVATE_ICAO_CODES",
+        "SMALL_AIRCRAFT_PATTERNS",
+        "VARIABLE_ALTITUDES",
+        "IRREGULAR_ROUTES"
+      ]
+    },
+    "drone": {
+      "color": "#000000",
+      "threatLevel": "MEDIUM",
+      "identification": [
+        "LOW_ALTITUDE_OPERATION",
+        "SLOW_SPEED_PATTERNS",
+        "THERMAL_SIGNATURES",
+        "RADIO_FREQUENCY_ANOMALIES"
+      ]
+    }
+  },
+  "altitudeColorSpectrum": {
+    "enabled": true,
+    "range": {
+      "min": 0,
+      "max": 10000,
+      "unit": "meters"
+    },
+    "colorMapping": {
+      "0-1250": "#ff0000",
+      "1250-2500": "#ff8000", 
+      "2500-3750": "#ffff00",
+      "3750-5000": "#80ff00",
+      "5000-6250": "#00ff00",
+      "6250-7500": "#00ffff",
+      "7500-8750": "#0080ff",
+      "8750-10000": "#8000ff"
+    },
+    "purpose": "VISUAL_ALTITUDE_DIFFERENTIATION"
+  },
+  "jamming": {
+    "frequencies": [
+      "2.4",
+      "5.8",
+      "900",
+      "433",
+      "GPS_L1",
+      "GPS_L2",
+      "ADS_B_1090",
+      "ADS_B_978"
+    ],
+    "unit": "MHz",
+    "powerOutput": {
+      "max": "5000",
+      "unit": "watts",
+      "current": "3500",
+      "unit": "watts"
+    },
+    "range": {
+      "effective": "15.0",
+      "unit": "kilometers",
+      "falloff": "exponential"
+    },
+    "modes": [
+      "CONTINUOUS",
+      "PULSED",
+      "SWEEP",
+      "TARGETED",
+      "ADAPTIVE",
+      "SELECTIVE_FREQUENCY"
+    ]
+  },
+  "capture": {
+    "methods": [
+      "SIGNAL_HIJACKING",
+      "GPS_SPOOFING",
+      "COMMUNICATION_OVERRIDE",
+      "NAVIGATION_CONTROL",
+      "EMERGENCY_LANDING",
+      "FORCED_REDIRECTION"
+    ],
+    "successRate": {
+      "overall": "92.0",
+      "unit": "percent",
+      "byType": {
+        "military": "85.0",
+        "civilian": "95.0",
+        "drone": "88.0",
+        "commercial": "93.0"
+      }
+    },
+    "safeZones": [
+      {
+        "name": "Zone Alpha",
+        "coordinates": [24.7136, 46.6753],
+        "radius": "10000",
+        "unit": "meters",
+        "type": "DESERT_LANDING_AREA"
+      },
+      {
+        "name": "Zone Beta", 
+        "coordinates": [24.8136, 46.7753],
+        "radius": "10000",
+        "unit": "meters",
+        "type": "DESERT_LANDING_AREA"
+      },
+      {
+        "name": "Zone Gamma",
+        "coordinates": [24.6136, 46.5753],
+        "radius": "10000",
+        "unit": "meters",
+        "type": "DESERT_LANDING_AREA"
+      }
+    ]
+  },
+  "performance": {
+    "batchProcessing": {
+      "enabled": true,
+      "batchSize": 1500,
+      "updateFrequency": "5",
+      "unit": "seconds"
+    },
+    "dataProcessing": {
+      "maxAircraft": 10000,
+      "updateLatency": "<100",
+      "unit": "milliseconds",
+      "memoryUsage": "optimized"
+    },
+    "mapRendering": {
+      "maxVisibleAircraft": 1500,
+      "layerOptimization": "enabled",
+      "performanceMode": "military_grade"
+    }
+  },
+  "security": {
+    "authentication": "HARDWARE_BASED",
+    "encryption": "MILITARY_GRADE_AES_256",
+    "networkSecurity": "AIR_GAPPED_OPERATION",
+    "dataIntegrity": "REAL_TIME_VERIFICATION",
+    "accessControl": "BIOMETRIC_AND_CARD_BASED",
+    "auditLogging": "COMPREHENSIVE",
+    "threatPrevention": [
+      "CYBER_ATTACK_DETECTION",
+      "DATA_EXFILTRATION_PREVENTION",
+      "UNAUTHORIZED_ACCESS_BLOCKING",
+      "SIGNAL_JAMMING_PROTECTION"
+    ]
+  },
+  "emergencyProtocols": {
+    "automaticActivation": {
+      "enabled": true,
+      "triggers": [
+        "CRITICAL_THREAT_DETECTED",
+        "MULTIPLE_HOSTILE_TARGETS",
+        "SYSTEM_COMPROMISE_DETECTED",
+        "COMMAND_CENTER_ALERT"
+      ]
+    },
+    "responseSequence": [
+      "IMMEDIATE_THREAT_NEUTRALIZATION",
+      "ALL_COUNTERMEASURES_ACTIVATION",
+      "EMERGENCY_COMMUNICATIONS",
+      "PERSONNEL_SAFETY_PROTOCOLS"
+    ],
+    "fallbackSystems": [
+      "BACKUP_POWER_SUPPLY",
+      "REDUNDANT_COMMUNICATIONS",
+      "OFFLINE_THREAT_DATABASE",
+      "MANUAL_OVERRIDE_CONTROLS"
+    ]
+  },
+  "deployment": {
+    "environment": "MILITARY_OPERATIONS_CENTER",
+    "hardware": "MILITARY_GRADE_SERVERS",
+    "network": "SECURE_MILITARY_NETWORK",
+    "backup": "REDUNDANT_SYSTEMS",
+    "maintenance": "SCHEDULED_AND_EMERGENCY",
+    "updates": "SECURITY_PATCHES_ONLY"
+  }
+}
