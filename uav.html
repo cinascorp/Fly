@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CA4ISR UAV Control Center</title>
+    
+    <!-- Leaflet CSS for mapping -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #00ff41;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #ff0040;
+            padding: 15px;
+            text-align: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        .header h1 {
+            color: #ff0040;
+            font-size: 20px;
+            text-shadow: 0 0 10px #ff0040;
+        }
+
+        .header .subtitle {
+            color: #666;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        /* Main container */
+        .main-container {
+            margin-top: 80px;
+            height: calc(100vh - 80px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Control panels */
+        .control-panels {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border-bottom: 1px solid #333;
+        }
+
+        .control-panel {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid #ff0040;
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .panel-title {
+            color: #ff0040;
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .control-btn {
+            background: linear-gradient(145deg, #1e1e1e, #2a2a2a);
+            border: 1px solid #ff0040;
+            color: #ff0040;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 2px;
+            width: 100%;
+        }
+
+        .control-btn:hover, .control-btn.active {
+            background: linear-gradient(145deg, #ff0040, #cc0033);
+            color: #000;
+            box-shadow: 0 0 15px rgba(255, 0, 64, 0.5);
+        }
+
+        .control-btn.danger {
+            border-color: #ff0000;
+            color: #ff0000;
+        }
+
+        .control-btn.danger:hover {
+            background: linear-gradient(145deg, #ff0000, #cc0000);
+            color: #000;
+        }
+
+        /* Map container */
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #000;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UAV Status Panel */
+        .uav-status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #ff0040;
+            border-radius: 15px;
+            padding: 15px;
+            min-width: 250px;
+            z-index: 600;
+        }
+
+        .status-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff0040;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .status-item {
+            text-align: center;
+            padding: 8px;
+            background: rgba(255, 0, 64, 0.1);
+            border-radius: 5px;
+        }
+
+        .status-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00ff41;
+        }
+
+        .status-label {
+            color: #888;
+            margin-top: 5px;
+        }
+
+        /* Target Selection Panel */
+        .target-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #ff0040;
+            border-radius: 15px;
+            padding: 15px;
+            min-width: 280px;
+            z-index: 600;
+        }
+
+        .target-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff0040;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .target-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .target-item {
+            background: rgba(255, 0, 64, 0.1);
+            border: 1px solid #333;
+            border-radius: 5px;
+            padding: 8px;
+            margin-bottom: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .target-item:hover {
+            background: rgba(255, 0, 64, 0.2);
+            border-color: #ff0040;
+        }
+
+        .target-item.selected {
+            background: rgba(255, 0, 64, 0.3);
+            border-color: #ff0040;
+        }
+
+        .target-callsign {
+            font-weight: bold;
+            color: #00ff41;
+        }
+
+        .target-type {
+            font-size: 11px;
+            color: #666;
+        }
+
+        /* Action Panel */
+        .action-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 2px solid #ff0040;
+            border-radius: 15px;
+            padding: 15px;
+            z-index: 600;
+        }
+
+        .action-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff0040;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .action-btn {
+            background: linear-gradient(145deg, #1e1e1e, #2a2a2a);
+            border: 1px solid #ff0040;
+            color: #ff0040;
+            padding: 12px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .action-btn:hover {
+            background: linear-gradient(145deg, #ff0040, #cc0033);
+            color: #000;
+            box-shadow: 0 0 15px rgba(255, 0, 64, 0.5);
+        }
+
+        .action-btn.danger {
+            border-color: #ff0000;
+            color: #ff0000;
+        }
+
+        .action-btn.danger:hover {
+            background: linear-gradient(145deg, #ff0000, #cc0000);
+            color: #000;
+        }
+
+        /* Loading overlay */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.5s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #333;
+            border-top: 3px solid #ff0040;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #ff0040;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: #00ff41;
+            padding: 15px 25px;
+            border-radius: 25px;
+            border: 1px solid #00ff41;
+            z-index: 2000;
+            font-size: 14px;
+            display: none;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .control-panels {
+                flex-direction: column;
+            }
+            
+            .action-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .uav-status, .target-panel {
+                min-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <h1>CA4ISR UAV Control Center</h1>
+        <div class="subtitle">Advanced Drone Interception & Control System</div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Control Panels -->
+        <div class="control-panels">
+            <div class="control-panel">
+                <div class="panel-title">SURVEILLANCE</div>
+                <button class="control-btn" id="scan-btn">
+                    <i class="fas fa-search"></i> Deep Scan
+                </button>
+                <button class="control-btn" id="track-btn">
+                    <i class="fas fa-crosshairs"></i> Track Target
+                </button>
+                <button class="control-btn" id="analyze-btn">
+                    <i class="fas fa-chart-line"></i> Analyze
+                </button>
+            </div>
+            
+            <div class="control-panel">
+                <div class="panel-title">COUNTERMEASURES</div>
+                <button class="control-btn" id="jam-btn">
+                    <i class="fas fa-broadcast-tower"></i> RF Jam
+                </button>
+                <button class="control-btn" id="spoof-btn">
+                    <i class="fas fa-magic"></i> GPS Spoof
+                </button>
+                <button class="control-btn" id="hack-btn">
+                    <i class="fas fa-hackerrank"></i> Cyber Attack
+                </button>
+            </div>
+            
+            <div class="control-panel">
+                <div class="panel-title">INTERCEPTION</div>
+                <button class="control-btn" id="capture-btn">
+                    <i class="fas fa-hand-paper"></i> Capture
+                </button>
+                <button class="control-btn danger" id="disable-btn">
+                    <i class="fas fa-ban"></i> Disable
+                </button>
+                <button class="control-btn danger" id="destroy-btn">
+                    <i class="fas fa-times"></i> Destroy
+                </button>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- UAV Status Panel -->
+            <div class="uav-status">
+                <div class="status-title">UAV STATUS</div>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-value" id="uav-count">0</div>
+                        <div class="status-label">Active UAVs</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="target-count">0</div>
+                        <div class="status-label">Targets</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="threat-level">LOW</div>
+                        <div class="status-label">Threat Level</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="system-status">ONLINE</div>
+                        <div class="status-label">System Status</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Target Selection Panel -->
+            <div class="target-panel">
+                <div class="target-title">TARGET SELECTION</div>
+                <div class="target-list" id="target-list">
+                    <!-- Targets will be populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Action Panel -->
+            <div class="action-panel">
+                <div class="action-title">EXECUTION COMMANDS</div>
+                <div class="action-buttons">
+                    <button class="action-btn" id="execute-btn">
+                        <i class="fas fa-play"></i><br>Execute
+                    </button>
+                    <button class="action-btn" id="abort-btn">
+                        <i class="fas fa-stop"></i><br>Abort
+                    </button>
+                    <button class="action-btn danger" id="emergency-btn">
+                        <i class="fas fa-exclamation-triangle"></i><br>Emergency
+                    </button>
+                    <button class="action-btn" id="reset-btn">
+                        <i class="fas fa-redo"></i><br>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">
+            <div>Initializing UAV Control Systems...</div>
+            <div style="font-size: 12px; margin-top: 10px; color: #666;">
+                Connecting to CA4ISR Network • Loading Countermeasures
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification -->
+    <div class="notification" id="notification"></div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Global variables
+        let map;
+        let selectedTarget = null;
+        let uavData = [];
+        let targetData = [];
+        let systemStatus = 'ONLINE';
+        let threatLevel = 'LOW';
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            setTimeout(() => {
+                initializeMap();
+                loadUAVData();
+                setupEventListeners();
+                hideLoadingOverlay();
+            }, 2000);
+        }
+
+        function hideLoadingOverlay() {
+            document.getElementById('loading-overlay').classList.add('hidden');
+        }
+
+        function initializeMap() {
+            // Initialize Leaflet map focused on Iran
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([32.4279, 53.6880], 6); // Iran center
+
+            // Dark tile layer for tactical look
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                subdomains: 'abcd'
+            }).addTo(map);
+
+            // Add zoom control to bottom right
+            L.control.zoom({
+                position: 'bottomright'
+            }).addTo(map);
+
+            // Draw Iran region boundary
+            const iranBounds = [
+                [25.0, 44.0], // Southwest
+                [39.0, 63.0]  // Northeast
+            ];
+            
+            L.rectangle(iranBounds, {
+                color: '#ff0040',
+                weight: 2,
+                fillColor: '#ff0040',
+                fillOpacity: 0.1
+            }).addTo(map);
+        }
+
+        function loadUAVData() {
+            // Load data from localStorage if available
+            const storedUAV = localStorage.getItem('selectedUAV');
+            if (storedUAV) {
+                try {
+                    const uavData = JSON.parse(storedUAV);
+                    processUAVData(uavData);
+                } catch (error) {
+                    console.log('Error parsing stored UAV data:', error);
+                }
+            }
+
+            // Generate sample UAV data for demonstration
+            generateSampleUAVData();
+            updateTargetList();
+            updateStatus();
+        }
+
+        function processUAVData(data) {
+            if (data && data.aircraft) {
+                selectedTarget = data.aircraft;
+                addTargetToMap(data.aircraft);
+                showNotification(`Target acquired: ${data.aircraft.callsign}`);
+            }
+        }
+
+        function generateSampleUAVData() {
+            // Generate sample UAV targets for demonstration
+            const sampleTargets = [
+                {
+                    id: 'UAV_001',
+                    callsign: 'DRONE_X1',
+                    type: 'drone',
+                    lat: 32.4279 + (Math.random() - 0.5) * 2,
+                    lng: 53.6880 + (Math.random() - 0.5) * 2,
+                    altitude: Math.floor(Math.random() * 3000) + 500,
+                    speed: Math.floor(Math.random() * 150) + 50,
+                    threat: 'HIGH',
+                    status: 'ACTIVE'
+                },
+                {
+                    id: 'UAV_002',
+                    callsign: 'DRONE_X2',
+                    type: 'drone',
+                    lat: 32.4279 + (Math.random() - 0.5) * 2,
+                    lng: 53.6880 + (Math.random() - 0.5) * 2,
+                    altitude: Math.floor(Math.random() * 3000) + 500,
+                    speed: Math.floor(Math.random() * 150) + 50,
+                    threat: 'MEDIUM',
+                    status: 'ACTIVE'
+                },
+                {
+                    id: 'UAV_003',
+                    callsign: 'UNKNOWN_001',
+                    type: 'unknown',
+                    lat: 32.4279 + (Math.random() - 0.5) * 2,
+                    lng: 53.6880 + (Math.random() - 0.5) * 2,
+                    altitude: Math.floor(Math.random() * 5000) + 1000,
+                    speed: Math.floor(Math.random() * 200) + 100,
+                    threat: 'HIGH',
+                    status: 'ACTIVE'
+                }
+            ];
+
+            targetData = sampleTargets;
+            
+            // Add targets to map
+            targetData.forEach(target => {
+                addTargetToMap(target);
+            });
+        }
+
+        function addTargetToMap(target) {
+            // Create custom icon for target
+            const icon = L.divIcon({
+                html: `<div style="
+                    width: 30px; 
+                    height: 30px; 
+                    background: ${target.threat === 'HIGH' ? '#ff0000' : target.threat === 'MEDIUM' ? '#ffaa00' : '#00ff41'}; 
+                    border: 2px solid #fff; 
+                    border-radius: 50%; 
+                    display: flex; 
+                    align-items: center; 
+                    justify-content: center; 
+                    color: #000; 
+                    font-weight: bold;
+                    animation: ${target.threat === 'HIGH' ? 'pulse 1s infinite' : 'none'};
+                ">🚁</div>`,
+                className: 'custom-target-icon',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+
+            const marker = L.marker([target.lat, target.lng], { icon })
+                .addTo(map)
+                .on('click', () => selectTarget(target));
+
+            // Add tooltip
+            marker.bindTooltip(`
+                <strong>${target.callsign}</strong><br>
+                Type: ${target.type}<br>
+                Threat: ${target.threat}<br>
+                Alt: ${target.altitude}ft<br>
+                Speed: ${target.speed}kts
+            `, {
+                permanent: false,
+                direction: 'top',
+                className: 'target-tooltip'
+            });
+
+            // Store marker reference
+            target.marker = marker;
+        }
+
+        function selectTarget(target) {
+            selectedTarget = target;
+            
+            // Update target list selection
+            document.querySelectorAll('.target-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            const targetElement = document.querySelector(`[data-target-id="${target.id}"]`);
+            if (targetElement) {
+                targetElement.classList.add('selected');
+            }
+
+            // Center map on target
+            map.setView([target.lat, target.lng], 10);
+            
+            showNotification(`Target selected: ${target.callsign}`);
+        }
+
+        function updateTargetList() {
+            const targetList = document.getElementById('target-list');
+            targetList.innerHTML = '';
+
+            targetData.forEach(target => {
+                const targetElement = document.createElement('div');
+                targetElement.className = 'target-item';
+                targetElement.setAttribute('data-target-id', target.id);
+                targetElement.innerHTML = `
+                    <div class="target-callsign">${target.callsign}</div>
+                    <div class="target-type">${target.type.toUpperCase()} • ${target.threat} THREAT</div>
+                `;
+                
+                targetElement.addEventListener('click', () => selectTarget(target));
+                targetList.appendChild(targetElement);
+            });
+        }
+
+        function updateStatus() {
+            document.getElementById('uav-count').textContent = targetData.filter(t => t.status === 'ACTIVE').length;
+            document.getElementById('target-count').textContent = targetData.length;
+            document.getElementById('threat-level').textContent = threatLevel;
+            document.getElementById('system-status').textContent = systemStatus;
+        }
+
+        function setupEventListeners() {
+            // Control buttons
+            document.getElementById('scan-btn').addEventListener('click', performDeepScan);
+            document.getElementById('track-btn').addEventListener('click', trackSelectedTarget);
+            document.getElementById('analyze-btn').addEventListener('click', analyzeTarget);
+            
+            document.getElementById('jam-btn').addEventListener('click', () => executeCountermeasure('RF_JAM'));
+            document.getElementById('spoof-btn').addEventListener('click', () => executeCountermeasure('GPS_SPOOF'));
+            document.getElementById('hack-btn').addEventListener('click', () => executeCountermeasure('CYBER_ATTACK'));
+            
+            document.getElementById('capture-btn').addEventListener('click', () => executeInterception('CAPTURE'));
+            document.getElementById('disable-btn').addEventListener('click', () => executeInterception('DISABLE'));
+            document.getElementById('destroy-btn').addEventListener('click', () => executeInterception('DESTROY'));
+            
+            // Action buttons
+            document.getElementById('execute-btn').addEventListener('click', executeAllCommands);
+            document.getElementById('abort-btn').addEventListener('click', abortAllOperations);
+            document.getElementById('emergency-btn').addEventListener('click', emergencyProtocol);
+            document.getElementById('reset-btn').addEventListener('click', resetSystem);
+        }
+
+        function performDeepScan() {
+            if (!selectedTarget) {
+                showNotification('No target selected for scanning');
+                return;
+            }
+
+            showNotification(`Performing deep scan on ${selectedTarget.callsign}...`);
+            
+            // Simulate scan process
+            setTimeout(() => {
+                showNotification(`Scan complete. Target ${selectedTarget.callsign} analyzed.`);
+                updateThreatAssessment();
+            }, 3000);
+        }
+
+        function trackSelectedTarget() {
+            if (!selectedTarget) {
+                showNotification('No target selected for tracking');
+                return;
+            }
+
+            showNotification(`Tracking target ${selectedTarget.callsign}...`);
+            
+            // Simulate tracking
+            const trackingInterval = setInterval(() => {
+                if (selectedTarget && selectedTarget.marker) {
+                    // Update target position slightly
+                    const newLat = selectedTarget.lat + (Math.random() - 0.5) * 0.01;
+                    const newLng = selectedTarget.lng + (Math.random() - 0.5) * 0.01;
+                    
+                    selectedTarget.lat = newLat;
+                    selectedTarget.lng = newLng;
+                    selectedTarget.marker.setLatLng([newLat, newLng]);
+                }
+            }, 2000);
+
+            // Stop tracking after 10 seconds
+            setTimeout(() => {
+                clearInterval(trackingInterval);
+                showNotification(`Tracking completed for ${selectedTarget.callsign}`);
+            }, 10000);
+        }
+
+        function analyzeTarget() {
+            if (!selectedTarget) {
+                showNotification('No target selected for analysis');
+                return;
+            }
+
+            showNotification(`Analyzing target ${selectedTarget.callsign}...`);
+            
+            // Simulate analysis
+            setTimeout(() => {
+                const analysis = {
+                    'UAV_001': 'High-altitude surveillance drone. Capable of long-range operations.',
+                    'UAV_002': 'Medium-altitude reconnaissance drone. Limited payload capacity.',
+                    'UAV_003': 'Unknown configuration. Possible military origin. High threat potential.'
+                };
+                
+                const result = analysis[selectedTarget.id] || 'Analysis inconclusive. Further investigation required.';
+                showNotification(`Analysis: ${result}`);
+            }, 2000);
+        }
+
+        function executeCountermeasure(type) {
+            if (!selectedTarget) {
+                showNotification('No target selected for countermeasure');
+                return;
+            }
+
+            const countermeasures = {
+                'RF_JAM': 'RF Jamming',
+                'GPS_SPOOF': 'GPS Spoofing',
+                'CYBER_ATTACK': 'Cyber Attack'
+            };
+
+            showNotification(`Executing ${countermeasures[type]} on ${selectedTarget.callsign}...`);
+            
+            // Simulate countermeasure execution
+            setTimeout(() => {
+                showNotification(`${countermeasures[type]} successful on ${selectedTarget.callsign}`);
+                updateTargetStatus(selectedTarget, 'DISABLED');
+            }, 3000);
+        }
+
+        function executeInterception(type) {
+            if (!selectedTarget) {
+                showNotification('No target selected for interception');
+                return;
+            }
+
+            const interceptions = {
+                'CAPTURE': 'Capture',
+                'DISABLE': 'Disable',
+                'DESTROY': 'Destroy'
+            };
+
+            showNotification(`Executing ${interceptions[type]} on ${selectedTarget.callsign}...`);
+            
+            // Simulate interception
+            setTimeout(() => {
+                if (type === 'DESTROY') {
+                    showNotification(`${interceptions[type]} successful. Target ${selectedTarget.callsign} eliminated.`);
+                    removeTarget(selectedTarget);
+                } else {
+                    showNotification(`${interceptions[type]} successful on ${selectedTarget.callsign}`);
+                    updateTargetStatus(selectedTarget, 'CAPTURED');
+                }
+            }, 3000);
+        }
+
+        function executeAllCommands() {
+            if (!selectedTarget) {
+                showNotification('No target selected for execution');
+                return;
+            }
+
+            showNotification(`Executing all commands on ${selectedTarget.callsign}...`);
+            
+            // Simulate command execution
+            setTimeout(() => {
+                showNotification(`All commands executed successfully on ${selectedTarget.callsign}`);
+                updateTargetStatus(selectedTarget, 'NEUTRALIZED');
+            }, 5000);
+        }
+
+        function abortAllOperations() {
+            showNotification('Aborting all operations...');
+            
+            // Simulate abort
+            setTimeout(() => {
+                showNotification('All operations aborted. System returned to standby.');
+                systemStatus = 'STANDBY';
+                updateStatus();
+            }, 2000);
+        }
+
+        function emergencyProtocol() {
+            showNotification('EMERGENCY PROTOCOL ACTIVATED!');
+            
+            // Simulate emergency response
+            setTimeout(() => {
+                showNotification('Emergency protocol complete. All systems secured.');
+                systemStatus = 'EMERGENCY';
+                threatLevel = 'CRITICAL';
+                updateStatus();
+            }, 3000);
+        }
+
+        function resetSystem() {
+            showNotification('Resetting system...');
+            
+            // Simulate reset
+            setTimeout(() => {
+                systemStatus = 'ONLINE';
+                threatLevel = 'LOW';
+                selectedTarget = null;
+                updateStatus();
+                showNotification('System reset complete. Ready for operations.');
+            }, 2000);
+        }
+
+        function updateTargetStatus(target, status) {
+            target.status = status;
+            updateTargetList();
+            updateStatus();
+        }
+
+        function removeTarget(target) {
+            // Remove from map
+            if (target.marker) {
+                map.removeLayer(target.marker);
+            }
+            
+            // Remove from data
+            const index = targetData.findIndex(t => t.id === target.id);
+            if (index > -1) {
+                targetData.splice(index, 1);
+            }
+            
+            // Clear selection if this was the selected target
+            if (selectedTarget && selectedTarget.id === target.id) {
+                selectedTarget = null;
+            }
+            
+            updateTargetList();
+            updateStatus();
+        }
+
+        function updateThreatAssessment() {
+            const highThreatCount = targetData.filter(t => t.threat === 'HIGH').length;
+            
+            if (highThreatCount > 2) {
+                threatLevel = 'CRITICAL';
+            } else if (highThreatCount > 1) {
+                threatLevel = 'HIGH';
+            } else if (highThreatCount > 0) {
+                threatLevel = 'MEDIUM';
+            } else {
+                threatLevel = 'LOW';
+            }
+            
+            updateStatus();
+        }
+
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            // Clean up any active operations
+            localStorage.removeItem('selectedUAV');
+        });
+
+        // Handle orientation changes
+        window.addEventListener('orientationchange', function() {
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                }
+            }, 100);
+        });
+    </script>
+</body>
+</html>
