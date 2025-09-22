@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>SPOF Counter-Drone Operations Center</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+	<style>
+		:root {
+			--bg: #0b0f14;
+			--panel: #0f141b;
+			--text: #ffd400;
+			--border: #1c2833;
+			--muted: #9aa2aa;
+			--success: #28a745;
+			--warning: #ffc107;
+			--danger: #dc3545;
+			--info: #17a2b8;
+			--threat: #ff0000;
+			--jamming: #ff8800;
+			--captured: #0088ff;
+			--safe: #00ff00;
+		}
+		html, body {
+			height: 100%;
+			background: var(--bg);
+			color: var(--text);
+		}
+		.card {
+			background: var(--panel);
+			border: 1px solid var(--border);
+			color: var(--text);
+		}
+		.table {
+			color: var(--text);
+		}
+		.table thead th {
+			border-bottom-color: var(--border);
+		}
+		.table td, .table th {
+			border-color: var(--border);
+		}
+		.btn-close-white {
+			filter: invert(1) grayscale(100%) brightness(200%);
+		}
+		
+		/* Threat Level Indicators */
+		.threat-indicator {
+			padding: 10px;
+			border-radius: 8px;
+			margin: 10px 0;
+			font-weight: bold;
+			text-align: center;
+			font-size: 1.2em;
+		}
+		
+		.threat-low { background: var(--safe); color: #000; }
+		.threat-medium { background: var(--jamming); color: #000; }
+		.threat-high { background: var(--warning); color: #000; }
+		.threat-critical { background: var(--danger); color: #fff; animation: pulse 1s infinite; }
+		
+		@keyframes pulse {
+			0% { opacity: 1; }
+			50% { opacity: 0.7; }
+			100% { opacity: 1; }
+		}
+		
+		/* Drone Status Cards */
+		.drone-status-card {
+			border-left: 4px solid var(--border);
+			transition: all 0.3s ease;
+		}
+		
+		.drone-status-card.threat { border-left-color: var(--threat); }
+		.drone-status-card.captured { border-left-color: var(--captured); }
+		.drone-status-card.safe { border-left-color: var(--safe); }
+		.drone-status-card.jammed { border-left-color: var(--jamming); }
+		
+		.drone-status-card:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+		}
+		
+		/* Control Panel */
+		.control-panel {
+			background: linear-gradient(135deg, var(--panel) 0%, #1a2332 100%);
+			border: 2px solid var(--border);
+			border-radius: 10px;
+			padding: 20px;
+		}
+		
+		.control-button {
+			width: 100%;
+			margin: 8px 0;
+			padding: 12px;
+			border: none;
+			border-radius: 8px;
+			font-weight: bold;
+			font-size: 1.1em;
+			cursor: pointer;
+			transition: all 0.3s ease;
+		}
+		
+		.control-button:hover {
+			transform: scale(1.02);
+			box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+		}
+		
+		.btn-jam { background: var(--jamming); color: #000; }
+		.btn-capture { background: var(--captured); color: #fff; }
+		.btn-redirect { background: var(--safe); color: #000; }
+		.btn-emergency { background: var(--danger); color: #fff; }
+		
+		/* Status Indicators */
+		.status-indicator {
+			display: inline-block;
+			width: 12px;
+			height: 12px;
+			border-radius: 50%;
+			margin-right: 8px;
+		}
+		
+		.status-active { background: var(--success); }
+		.status-warning { background: var(--warning); }
+		.status-error { background: var(--danger); }
+		.status-offline { background: var(--muted); }
+		
+		/* Desert Safe Zones */
+		.safe-zone {
+			background: rgba(0, 255, 0, 0.1);
+			border: 2px dashed var(--safe);
+			border-radius: 8px;
+			padding: 15px;
+			margin: 10px 0;
+		}
+		
+		.safe-zone h6 {
+			color: var(--safe);
+			margin-bottom: 10px;
+		}
+		
+		/* Jamming Status */
+		.jamming-status {
+			background: rgba(255, 136, 0, 0.2);
+			border: 1px solid var(--jamming);
+			border-radius: 8px;
+			padding: 12px;
+			margin: 10px 0;
+		}
+		
+		/* Mission Progress */
+		.mission-progress {
+			background: rgba(40, 167, 69, 0.1);
+			border: 1px solid var(--success);
+			border-radius: 8px;
+			padding: 15px;
+			margin: 10px 0;
+		}
+	</style>
+</head>
+<body>
+	<div class="container-fluid py-4">
+		<div class="row">
+			<div class="col-12">
+				<div class="d-flex justify-content-between align-items-center mb-4">
+					<h1>SPOF Counter-Drone Operations Center</h1>
+					<button type="button" class="btn-close btn-close-white" onclick="window.close()" aria-label="Close"></button>
+				</div>
+			</div>
+		</div>
+
+		<!-- Threat Level Overview -->
+		<div class="row mb-4">
+			<div class="col-12">
+				<div class="threat-indicator" id="overallThreatLevel">
+					OVERALL THREAT LEVEL: MEDIUM
+				</div>
+			</div>
+		</div>
+
+		<div class="row g-4">
+			<!-- Mission Status -->
+			<div class="col-md-6">
+				<div class="card">
+					<div class="card-header">
+						<h5 class="mb-0">Counter-Drone Mission Status</h5>
+					</div>
+					<div class="card-body">
+						<div class="row g-3">
+							<div class="col-6">
+								<div class="text-center">
+									<div class="h4 text-success" id="activeMissions">8</div>
+									<div class="small text-muted">Active Missions</div>
+								</div>
+							</div>
+							<div class="col-6">
+								<div class="text-center">
+									<div class="h4 text-warning" id="pendingMissions">3</div>
+									<div class="small text-muted">Pending</div>
+								</div>
+							</div>
+							<div class="col-6">
+								<div class="text-center">
+									<div class="h4 text-info" id="dronesInAir">12</div>
+									<div class="small text-muted">Drones in Air</div>
+								</div>
+							</div>
+							<div class="col-6">
+								<div class="text-center">
+									<div class="h4 text-danger" id="criticalAlerts">2</div>
+									<div class="small text-muted">Critical Alerts</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- System Health -->
+			<div class="col-md-6">
+				<div class="card">
+					<div class="card-header">
+						<h5 class="mb-0">Counter-Drone System Health</h5>
+					</div>
+					<div class="card-body">
+						<div class="mb-3">
+							<div class="d-flex justify-content-between mb-1">
+								<span>Detection Systems</span>
+								<span class="text-success">98%</span>
+							</div>
+							<div class="progress" style="height: 8px;">
+								<div class="progress-bar bg-success" style="width: 98%"></div>
+							</div>
+						</div>
+						<div class="mb-3">
+							<div class="d-flex justify-content-between mb-1">
+								<span>Jamming Systems</span>
+								<span class="text-success">95%</span>
+							</div>
+							<div class="progress" style="height: 8px;">
+								<div class="progress-bar bg-success" style="width: 95%"></div>
+							</div>
+						</div>
+						<div class="mb-3">
+							<div class="d-flex justify-content-between mb-1">
+								<span>Capture Systems</span>
+								<span class="text-warning">87%</span>
+							</div>
+							<div class="progress" style="height: 8px;">
+								<div class="progress-bar bg-warning" style="width: 87%"></div>
+							</div>
+						</div>
+						<div class="mb-3">
+							<div class="d-flex justify-content-between mb-1">
+								<span>AI Threat Assessment</span>
+								<span class="text-success">92%</span>
+							</div>
+							<div class="progress" style="height: 8px;">
+								<div class="progress-bar bg-success" style="width: 92%"></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Active Drone Threats -->
+			<div class="col-12">
+				<div class="card">
+					<div class="card-header">
+						<h5 class="mb-0">Active Drone Threats</h5>
+					</div>
+					<div class="card-body">
+						<div class="table-responsive">
+							<table class="table table-sm">
+								<thead>
+									<tr>
+										<th>Drone ID</th>
+										<th>Type</th>
+										<th>Threat Level</th>
+										<th>Status</th>
+										<th>Location</th>
+										<th>Actions</th>
+									</tr>
+								</thead>
+								<tbody id="droneThreatsTable">
+									<tr class="drone-status-card threat">
+										<td>DRONE-001</td>
+										<td>Suicide Micro-Drone</td>
+										<td><span class="badge bg-danger">High</span></td>
+										<td><span class="badge bg-warning">Approaching</span></td>
+										<td>24.7136°N, 46.6753°E</td>
+										<td>
+											<button class="btn btn-sm btn-outline-warning me-1" onclick="jamDrone('DRONE-001')">Jam</button>
+											<button class="btn btn-sm btn-outline-info me-1" onclick="captureDrone('DRONE-001')">Capture</button>
+											<button class="btn btn-sm btn-outline-success" onclick="redirectDrone('DRONE-001')">Redirect</button>
+										</td>
+									</tr>
+									<tr class="drone-status-card threat">
+										<td>DRONE-002</td>
+										<td>Surveillance Drone</td>
+										<td><span class="badge bg-warning">Medium</span></td>
+										<td><span class="badge bg-info">Monitoring</span></td>
+										<td>24.7236°N, 46.6853°E</td>
+										<td>
+											<button class="btn btn-sm btn-outline-warning me-1" onclick="jamDrone('DRONE-002')">Jam</button>
+											<button class="btn btn-sm btn-outline-info me-1" onclick="captureDrone('DRONE-002')">Capture</button>
+											<button class="btn btn-sm btn-outline-success" onclick="redirectDrone('DRONE-002')">Redirect</button>
+										</td>
+									</tr>
+									<tr class="drone-status-card captured">
+										<td>DRONE-003</td>
+										<td>Suicide Micro-Drone</td>
+										<td><span class="badge bg-success">Neutralized</span></td>
+										<td><span class="badge bg-info">Captured</span></td>
+										<td>24.7036°N, 46.6653°E</td>
+										<td>
+											<button class="btn btn-sm btn-success" onclick="redirectToDesert('DRONE-003')">Send to Desert</button>
+										</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Counter-Drone Control Panel -->
+			<div class="col-md-8">
+				<div class="control-panel">
+					<h5 class="mb-3">Counter-Drone Control Operations</h5>
+					
+					<div class="row g-3">
+						<div class="col-md-6">
+							<label class="form-label">Target Selection</label>
+							<select class="form-select" id="targetSelection" style="background: var(--bg); color: var(--text); border-color: var(--border);">
+								<option>DRONE-001 (Suicide Micro-Drone)</option>
+								<option>DRONE-002 (Surveillance Drone)</option>
+								<option>DRONE-003 (Captured Drone)</option>
+								<option>All Active Threats</option>
+							</select>
+						</div>
+						<div class="col-md-6">
+							<label class="form-label">Operation Type</label>
+							<select class="form-select" id="operationType" style="background: var(--bg); color: var(--text); border-color: var(--border);">
+								<option>Signal Jamming</option>
+								<option>Drone Capture</option>
+								<option>Safe Redirection</option>
+								<option>Emergency Protocol</option>
+							</select>
+						</div>
+						<div class="col-12">
+							<label class="form-label">Operation Parameters</label>
+							<textarea class="form-control" id="operationParams" rows="3" placeholder="Enter operation parameters..." style="background: var(--bg); color: var(--text); border-color: var(--border);"></textarea>
+						</div>
+						<div class="col-12">
+							<button class="control-button btn-jam" onclick="activateJamming()">ACTIVATE JAMMING</button>
+							<button class="control-button btn-capture" onclick="initiateCapture()">INITIATE CAPTURE</button>
+							<button class="control-button btn-redirect" onclick="redirectToDesert()">REDIRECT TO DESERT</button>
+							<button class="control-button btn-emergency" onclick="emergencyProtocol()">EMERGENCY PROTOCOL</button>
+						</div>
+					</div>
+					
+					<!-- Jamming Status -->
+					<div class="jamming-status mt-3" id="jammingStatus" style="display: none;">
+						<h6>Jamming Status: ACTIVE</h6>
+						<div class="row">
+							<div class="col-md-6">
+								<strong>RF Jamming:</strong> <span class="text-success">Active</span><br>
+								<strong>GPS Spoofing:</strong> <span class="text-success">Active</span><br>
+								<strong>WiFi Disruption:</strong> <span class="text-success">Active</span>
+							</div>
+							<div class="col-md-6">
+								<strong>Affected Drones:</strong> <span id="affectedDrones">2</span><br>
+								<strong>Jamming Range:</strong> 5.2 km<br>
+								<strong>Power Output:</strong> 85%
+							</div>
+						</div>
+					</div>
+					
+					<!-- Mission Progress -->
+					<div class="mission-progress mt-3" id="missionProgress" style="display: none;">
+						<h6>Mission Progress: Drone Capture Operation</h6>
+						<div class="progress mb-2" style="height: 20px;">
+							<div class="progress-bar bg-info" style="width: 65%">65% Complete</div>
+						</div>
+						<div class="row">
+							<div class="col-md-6">
+								<strong>Current Phase:</strong> Signal Hijacking<br>
+								<strong>Next Phase:</strong> Navigation Override<br>
+								<strong>Estimated Time:</strong> 2 minutes
+							</div>
+							<div class="col-md-6">
+								<strong>Success Probability:</strong> 87%<br>
+								<strong>Risk Level:</strong> <span class="text-warning">Medium</span><br>
+								<strong>Status:</strong> <span class="text-success">Proceeding</span>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Alerts & Notifications -->
+			<div class="col-md-4">
+				<div class="card">
+					<div class="card-header">
+						<h5 class="mb-0">Alerts & Notifications</h5>
+					</div>
+					<div class="card-body">
+						<div class="alert alert-danger" role="alert">
+							<strong>Critical:</strong> DRONE-001 approaching critical infrastructure
+						</div>
+						<div class="alert alert-warning" role="alert">
+							<strong>Warning:</strong> Jamming system at 85% capacity
+						</div>
+						<div class="alert alert-info" role="alert">
+							<strong>Info:</strong> DRONE-003 successfully captured
+						</div>
+						<div class="alert alert-success" role="alert">
+							<strong>Success:</strong> Desert safe zone prepared for landing
+						</div>
+					</div>
+				</div>
+				
+				<!-- Desert Safe Zones -->
+				<div class="card mt-3">
+					<div class="card-header">
+						<h5 class="mb-0">Desert Safe Zones</h5>
+					</div>
+					<div class="card-body">
+						<div class="safe-zone">
+							<h6>Zone Alpha</h6>
+							<div>Coordinates: 24.7136°N, 46.6753°E</div>
+							<div>Status: <span class="text-success">Ready</span></div>
+							<div>Capacity: 5 drones</div>
+						</div>
+						<div class="safe-zone">
+							<h6>Zone Beta</h6>
+							<div>Coordinates: 24.7236°N, 46.6853°E</div>
+							<div>Status: <span class="text-success">Ready</span></div>
+							<div>Capacity: 3 drones</div>
+						</div>
+						<div class="safe-zone">
+							<h6>Zone Gamma</h6>
+							<div>Coordinates: 24.7036°N, 46.6653°E</div>
+							<div>Status: <span class="text-warning">Preparing</span></div>
+							<div>Capacity: 2 drones</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+	<script>
+		// Global variables for counter-drone operations
+		let jammingActive = false;
+		let captureActive = false;
+		let threatLevel = 'medium';
+		let activeDrones = [
+			{id: 'DRONE-001', type: 'Suicide Micro-Drone', threatLevel: 'high', status: 'approaching'},
+			{id: 'DRONE-002', type: 'Surveillance Drone', threatLevel: 'medium', status: 'monitoring'},
+			{id: 'DRONE-003', type: 'Suicide Micro-Drone', threatLevel: 'neutralized', status: 'captured'}
+		];
+		
+		// Initialize the system
+		document.addEventListener('DOMContentLoaded', function() {
+			updateThreatLevel();
+			startRealTimeUpdates();
+		});
+		
+		// Update threat level based on active threats
+		function updateThreatLevel() {
+			const highThreats = activeDrones.filter(d => d.threatLevel === 'high').length;
+			const mediumThreats = activeDrones.filter(d => d.threatLevel === 'medium').length;
+			
+			if (highThreats > 2) threatLevel = 'critical';
+			else if (highThreats > 0 || mediumThreats > 3) threatLevel = 'high';
+			else if (mediumThreats > 0) threatLevel = 'medium';
+			else threatLevel = 'low';
+			
+			const threatElement = document.getElementById('overallThreatLevel');
+			threatElement.textContent = `OVERALL THREAT LEVEL: ${threatLevel.toUpperCase()}`;
+			threatElement.className = `threat-indicator threat-${threatLevel}`;
+		}
+		
+		// Start real-time updates
+		function startRealTimeUpdates() {
+			setInterval(() => {
+				updateSystemStatus();
+				simulateDroneMovements();
+			}, 3000);
+		}
+		
+		// Update system status
+		function updateSystemStatus() {
+			// Update mission counts
+			document.getElementById('activeMissions').textContent = Math.floor(Math.random() * 5) + 6;
+			document.getElementById('pendingMissions').textContent = Math.floor(Math.random() * 3) + 1;
+			document.getElementById('dronesInAir').textContent = activeDrones.length;
+			document.getElementById('criticalAlerts').textContent = Math.floor(Math.random() * 3) + 1;
+		}
+		
+		// Simulate drone movements
+		function simulateDroneMovements() {
+			activeDrones.forEach(drone => {
+				if (drone.status === 'approaching') {
+					// Simulate movement towards target
+					console.log(`${drone.id} moving towards target...`);
+				}
+			});
+		}
+		
+		// Counter-drone control functions
+		function activateJamming() {
+			if (!jammingActive) {
+				jammingActive = true;
+				alert('JAMMING ACTIVATED - All drone communications disrupted');
+				
+				// Show jamming status
+				document.getElementById('jammingStatus').style.display = 'block';
+				
+				// Update affected drones count
+				const affectedCount = activeDrones.filter(d => d.status !== 'captured').length;
+				document.getElementById('affectedDrones').textContent = affectedCount;
+				
+				// Simulate jamming effect
+				setTimeout(() => {
+					activeDrones.forEach(drone => {
+						if (drone.status !== 'captured') {
+							drone.status = 'jammed';
+							updateDroneTable();
+						}
+					});
+				}, 2000);
+			} else {
+				jammingActive = false;
+				alert('JAMMING DEACTIVATED');
+				document.getElementById('jammingStatus').style.display = 'none';
+			}
+		}
+		
+		function initiateCapture() {
+			if (!captureActive) {
+				captureActive = true;
+				alert('CAPTURE PROTOCOL INITIATED - Attempting to seize control of hostile drones');
+				
+				// Show mission progress
+				document.getElementById('missionProgress').style.display = 'block';
+				
+				// Simulate capture process
+				let progress = 0;
+				const progressBar = document.querySelector('#missionProgress .progress-bar');
+				const progressInterval = setInterval(() => {
+					progress += Math.random() * 15;
+					if (progress >= 100) {
+						progress = 100;
+						clearInterval(progressInterval);
+						captureActive = false;
+						
+						// Complete capture
+						const targetDrone = activeDrones.find(d => d.status === 'jammed');
+						if (targetDrone) {
+							targetDrone.status = 'captured';
+							targetDrone.threatLevel = 'neutralized';
+							updateDroneTable();
+							updateThreatLevel();
+						}
+						
+						alert('DRONE CAPTURED SUCCESSFULLY');
+						document.getElementById('missionProgress').style.display = 'none';
+					}
+					progressBar.style.width = progress + '%';
+					progressBar.textContent = Math.round(progress) + '% Complete';
+				}, 1000);
+			}
+		}
+		
+		function redirectToDesert() {
+			alert('REDIRECTING CAPTURED DRONES TO DESERT SAFE ZONES');
+			
+			const capturedDrones = activeDrones.filter(d => d.status === 'captured');
+			if (capturedDrones.length === 0) {
+				alert('No captured drones to redirect');
+				return;
+			}
+			
+			capturedDrones.forEach(drone => {
+				drone.status = 'redirecting';
+				drone.targetZone = 'Zone Alpha';
+			});
+			
+			updateDroneTable();
+			alert(`${capturedDrones.length} drone(s) redirected to desert safe zones`);
+		}
+		
+		function emergencyProtocol() {
+			alert('EMERGENCY PROTOCOL ACTIVATED - All systems engaging maximum countermeasures');
+			
+			// Activate all countermeasures
+			activateJamming();
+			initiateCapture();
+			
+			// Emergency evacuation procedures
+			setTimeout(() => {
+				alert('EMERGENCY: Evacuate area immediately. All countermeasures engaged.');
+			}, 1000);
+		}
+		
+		// Individual drone control functions
+		function jamDrone(droneId) {
+			const drone = activeDrones.find(d => d.id === droneId);
+			if (drone) {
+				drone.status = 'jammed';
+				alert(`Drone ${droneId} jammed successfully`);
+				updateDroneTable();
+			}
+		}
+		
+		function captureDrone(droneId) {
+			const drone = activeDrones.find(d => d.id === droneId);
+			if (drone) {
+				drone.status = 'capturing';
+				alert(`Initiating capture of ${droneId}`);
+				
+				// Simulate capture process
+				setTimeout(() => {
+					drone.status = 'captured';
+					drone.threatLevel = 'neutralized';
+					updateDroneTable();
+					updateThreatLevel();
+					alert(`Drone ${droneId} captured successfully`);
+				}, 3000);
+			}
+		}
+		
+		function redirectDrone(droneId) {
+			const drone = activeDrones.find(d => d.id === droneId);
+			if (drone) {
+				drone.targetZone = 'Zone Alpha';
+				drone.status = 'redirecting';
+				alert(`Drone ${droneId} redirected to safe zone`);
+				updateDroneTable();
+			}
+		}
+		
+		// Update drone table display
+		function updateDroneTable() {
+			const tbody = document.getElementById('droneThreatsTable');
+			tbody.innerHTML = '';
+			
+			activeDrones.forEach(drone => {
+				const row = document.createElement('tr');
+				row.className = `drone-status-card ${drone.status}`;
+				
+				let statusBadge = '';
+				if (drone.status === 'approaching') statusBadge = '<span class="badge bg-warning">Approaching</span>';
+				else if (drone.status === 'jammed') statusBadge = '<span class="badge bg-info">Jammed</span>';
+				else if (drone.status === 'capturing') statusBadge = '<span class="badge bg-warning">Capturing</span>';
+				else if (drone.status === 'captured') statusBadge = '<span class="badge bg-info">Captured</span>';
+				else if (drone.status === 'redirecting') statusBadge = '<span class="badge bg-success">Redirecting</span>';
+				else statusBadge = '<span class="badge bg-secondary">Unknown</span>';
+				
+				let threatBadge = '';
+				if (drone.threatLevel === 'high') threatBadge = '<span class="badge bg-danger">High</span>';
+				else if (drone.threatLevel === 'medium') threatBadge = '<span class="badge bg-warning">Medium</span>';
+				else if (drone.threatLevel === 'neutralized') threatBadge = '<span class="badge bg-success">Neutralized</span>';
+				else threatBadge = '<span class="badge bg-secondary">Unknown</span>';
+				
+				let actions = '';
+				if (drone.status === 'captured') {
+					actions = `<button class="btn btn-sm btn-success" onclick="redirectToDesert('${drone.id}')">Send to Desert</button>`;
+				} else {
+					actions = `
+						<button class="btn btn-sm btn-outline-warning me-1" onclick="jamDrone('${drone.id}')">Jam</button>
+						<button class="btn btn-sm btn-outline-info me-1" onclick="captureDrone('${drone.id}')">Capture</button>
+						<button class="btn btn-sm btn-outline-success" onclick="redirectDrone('${drone.id}')">Redirect</button>
+					`;
+				}
+				
+				row.innerHTML = `
+					<td>${drone.id}</td>
+					<td>${drone.type}</td>
+					<td>${threatBadge}</td>
+					<td>${statusBadge}</td>
+					<td>24.7136°N, 46.6753°E</td>
+					<td>${actions}</td>
+				`;
+				
+				tbody.appendChild(row);
+			});
+		}
+		
+		// Target selection change handler
+		document.getElementById('targetSelection').addEventListener('change', function() {
+			const selectedTarget = this.value;
+			console.log('Selected target:', selectedTarget);
+		});
+		
+		// Operation type change handler
+		document.getElementById('operationType').addEventListener('change', function() {
+			const selectedOperation = this.value;
+			console.log('Selected operation:', selectedOperation);
+		});
+	</script>
+</body>
+</html>

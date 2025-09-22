@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CA4ISR Mobile - Flight & Drone Surveillance</title>
+    
+    <!-- Leaflet CSS for mapping -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #00ff41;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* Mobile OS-like header */
+        .mobile-header {
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #00ff41;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            height: 60px;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .signal-strength {
+            display: flex;
+            gap: 2px;
+        }
+
+        .signal-bar {
+            width: 3px;
+            background: #00ff41;
+            border-radius: 1px;
+        }
+
+        .signal-bar:nth-child(1) { height: 6px; }
+        .signal-bar:nth-child(2) { height: 9px; }
+        .signal-bar:nth-child(3) { height: 12px; }
+        .signal-bar:nth-child(4) { height: 15px; }
+
+        .ca4isr-logo {
+            font-size: 18px;
+            font-weight: bold;
+            color: #ff6b35;
+            text-shadow: 0 0 10px #ff6b35;
+        }
+
+        .system-status {
+            display: flex;
+            gap: 15px;
+            font-size: 11px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.active { background: #00ff41; }
+        .status-dot.warning { background: #ffaa00; }
+        .status-dot.critical { background: #ff0040; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Main container */
+        .main-container {
+            margin-top: 60px;
+            height: calc(100vh - 60px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Control panel */
+        .control-panel {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #333;
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .control-panel::-webkit-scrollbar {
+            display: none;
+        }
+
+        .control-btn {
+            background: linear-gradient(145deg, #1e1e1e, #2a2a2a);
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .control-btn:hover, .control-btn.active {
+            background: linear-gradient(145deg, #00ff41, #00cc33);
+            color: #000;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.5);
+        }
+
+        /* Map container */
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #000;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Aircraft info panel */
+        .aircraft-info {
+            position: absolute;
+            bottom: 80px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(15px);
+            border: 1px solid #00ff41;
+            border-radius: 15px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            z-index: 500;
+        }
+
+        .aircraft-info.visible {
+            transform: translateY(0);
+        }
+
+        .aircraft-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .aircraft-id {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff6b35;
+        }
+
+        .aircraft-type {
+            background: rgba(0, 255, 65, 0.2);
+            color: #00ff41;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+        }
+
+        .aircraft-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .detail-label {
+            color: #888;
+        }
+
+        .detail-value {
+            color: #00ff41;
+            font-weight: bold;
+        }
+
+        /* Bottom navigation */
+        .bottom-nav {
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(15px);
+            border-top: 1px solid #333;
+            padding: 10px;
+            display: flex;
+            justify-content: space-around;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        .nav-btn {
+            background: none;
+            border: none;
+            color: #666;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: color 0.3s ease;
+            font-size: 10px;
+        }
+
+        .nav-btn.active, .nav-btn:hover {
+            color: #00ff41;
+        }
+
+        .nav-btn i {
+            font-size: 20px;
+        }
+
+        /* Statistics overlay */
+        .stats-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid #00ff41;
+            border-radius: 10px;
+            padding: 15px;
+            min-width: 200px;
+            z-index: 600;
+        }
+
+        .stats-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #ff6b35;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 12px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 8px;
+            background: rgba(0, 255, 65, 0.1);
+            border-radius: 5px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #00ff41;
+        }
+
+        .stat-label {
+            color: #888;
+            margin-top: 5px;
+        }
+
+        /* Threat level indicator */
+        .threat-indicator {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 600;
+            animation: pulse 3s infinite;
+        }
+
+        .threat-low {
+            border-color: #00ff41;
+            color: #00ff41;
+        }
+
+        .threat-medium {
+            border-color: #ffaa00;
+            color: #ffaa00;
+        }
+
+        .threat-high {
+            border-color: #ff0040;
+            color: #ff0040;
+        }
+
+        /* Custom aircraft markers */
+        .aircraft-marker {
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid;
+            background: rgba(0, 0, 0, 0.8);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .aircraft-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px currentColor;
+        }
+
+        .aircraft-commercial {
+            color: #00ff41;
+            border-color: #00ff41;
+        }
+
+        .aircraft-military {
+            color: #ff6b35;
+            border-color: #ff6b35;
+        }
+
+        .aircraft-drone {
+            color: #ff0040;
+            border-color: #ff0040;
+            animation: pulse 2s infinite;
+        }
+
+        .aircraft-unknown {
+            color: #ffaa00;
+            border-color: #ffaa00;
+        }
+
+        /* Loading overlay */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.5s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid #333;
+            border-top: 3px solid #00ff41;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #00ff41;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 480px) {
+            .stats-overlay {
+                right: 10px;
+                min-width: 150px;
+                padding: 10px;
+            }
+            
+            .threat-indicator {
+                width: 60px;
+                height: 60px;
+                font-size: 10px;
+            }
+            
+            .aircraft-info {
+                bottom: 70px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Mobile Header -->
+    <div class="mobile-header">
+        <div class="status-bar">
+            <div class="signal-strength">
+                <div class="signal-bar"></div>
+                <div class="signal-bar"></div>
+                <div class="signal-bar"></div>
+                <div class="signal-bar"></div>
+            </div>
+            <span id="current-time"></span>
+        </div>
+        
+        <div class="ca4isr-logo">CA4ISR</div>
+        
+        <div class="system-status">
+            <div class="status-indicator">
+                <div class="status-dot active"></div>
+                <span>RADAR</span>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot active"></div>
+                <span>ADS-B</span>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot warning"></div>
+                <span>RF</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <button class="control-btn active" data-filter="all">
+                <i class="fas fa-globe"></i> All Aircraft
+            </button>
+            <button class="control-btn" data-filter="commercial">
+                <i class="fas fa-plane"></i> Commercial
+            </button>
+            <button class="control-btn" data-filter="military">
+                <i class="fas fa-fighter-jet"></i> Military
+            </button>
+            <button class="control-btn" data-filter="drone">
+                <i class="fas fa-drone"></i> UAV/Drones
+            </button>
+            <button class="control-btn" data-filter="unknown">
+                <i class="fas fa-question"></i> Unknown
+            </button>
+            <button class="control-btn" id="scan-btn">
+                <i class="fas fa-search"></i> Deep Scan
+            </button>
+        </div>
+
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- Statistics Overlay -->
+            <div class="stats-overlay">
+                <div class="stats-title">SURVEILLANCE STATUS</div>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-aircraft">0</div>
+                        <div class="stat-label">Total Aircraft</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="drone-count">0</div>
+                        <div class="stat-label">UAV/Drones</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="military-count">0</div>
+                        <div class="stat-label">Military</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="unknown-count">0</div>
+                        <div class="stat-label">Unknown</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Threat Level Indicator -->
+            <div class="threat-indicator threat-low" id="threat-indicator">
+                <div style="font-size: 16px;">LOW</div>
+                <div>THREAT</div>
+            </div>
+
+            <!-- Aircraft Info Panel -->
+            <div class="aircraft-info" id="aircraft-info">
+                <div class="aircraft-header">
+                    <div class="aircraft-id" id="selected-aircraft-id">No Aircraft Selected</div>
+                    <div class="aircraft-type" id="selected-aircraft-type">-</div>
+                </div>
+                <div class="aircraft-details" id="aircraft-details">
+                    <!-- Details will be populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <button class="nav-btn active">
+            <i class="fas fa-map"></i>
+            <span>Map</span>
+        </button>
+        <button class="nav-btn" onclick="openUAVPage()">
+            <i class="fas fa-drone"></i>
+            <span>UAV Control</span>
+        </button>
+        <button class="nav-btn">
+            <i class="fas fa-list"></i>
+            <span>Targets</span>
+        </button>
+        <button class="nav-btn">
+            <i class="fas fa-chart-line"></i>
+            <span>Analytics</span>
+        </button>
+        <button class="nav-btn">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </button>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">
+            <div>Initializing CA4ISR Systems...</div>
+            <div style="font-size: 12px; margin-top: 10px; color: #666;">
+                Connecting to ADS-B • Radar • RF Sensors
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Global variables
+        let map;
+        let aircraftMarkers = {};
+        let selectedAircraft = null;
+        let aircraftData = [];
+        let updateInterval;
+        let wsConnection = null;
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
+
+        function initializeApp() {
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            setTimeout(() => {
+                initializeMap();
+                initializeWebSocket();
+                startDataSimulation();
+                hideLoadingOverlay();
+            }, 3000);
+
+            setupEventListeners();
+        }
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = 
+                now.toLocaleTimeString('en-US', { 
+                    hour12: false, 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+        }
+
+        function hideLoadingOverlay() {
+            document.getElementById('loading-overlay').classList.add('hidden');
+        }
+
+        function initializeMap() {
+            // Initialize Leaflet map
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([40.7128, -74.0060], 8); // Default to NYC area
+
+            // Dark tile layer for tactical look
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                subdomains: 'abcd'
+            }).addTo(map);
+
+            // Add zoom control to bottom right
+            L.control.zoom({
+                position: 'bottomright'
+            }).addTo(map);
+
+            // Custom aircraft icons
+            window.aircraftIcons = {
+                commercial: createAircraftIcon('✈️', '#00ff41'),
+                military: createAircraftIcon('🛩️', '#ff6b35'),
+                drone: createAircraftIcon('🚁', '#ff0040'),
+                unknown: createAircraftIcon('❓', '#ffaa00')
+            };
+        }
+
+        function createAircraftIcon(symbol, color) {
+            return L.divIcon({
+                html: `<div class="aircraft-marker aircraft-${color.includes('00ff41') ? 'commercial' : 
+                             color.includes('ff6b35') ? 'military' : 
+                             color.includes('ff0040') ? 'drone' : 'unknown'}">${symbol}</div>`,
+                className: 'custom-aircraft-icon',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15]
+            });
+        }
+
+        function initializeWebSocket() {
+            // Simulate WebSocket connection for real-time data
+            // In production, this would connect to actual ADS-B/radar feeds
+            console.log('Initializing WebSocket connection...');
+            
+            // Simulate connection status updates
+            setTimeout(() => {
+                updateSystemStatus('RADAR', 'active');
+                updateSystemStatus('ADS-B', 'active');
+                updateSystemStatus('RF', 'warning');
+            }, 1000);
+        }
+
+        function updateSystemStatus(system, status) {
+            const indicators = document.querySelectorAll('.status-indicator');
+            indicators.forEach(indicator => {
+                if (indicator.textContent.includes(system)) {
+                    const dot = indicator.querySelector('.status-dot');
+                    dot.className = `status-dot ${status}`;
+                }
+            });
+        }
+
+        function startDataSimulation() {
+            // Simulate real aircraft data
+            generateSimulatedAircraft();
+            
+            // Update aircraft positions every 2 seconds
+            updateInterval = setInterval(() => {
+                updateAircraftPositions();
+                updateStatistics();
+                assessThreatLevel();
+            }, 2000);
+        }
+
+        function generateSimulatedAircraft() {
+            const aircraftTypes = ['commercial', 'military', 'drone', 'unknown'];
+            const callsigns = ['UAL123', 'DAL456', 'AAL789', 'SWA101', 'JBU202', 'ARMY01', 'NAVY02', 'DRONE_X1', 'UNKNOWN'];
+            
+            // Generate 15-25 aircraft
+            const count = Math.floor(Math.random() * 10) + 15;
+            
+            for (let i = 0; i < count; i++) {
+                const aircraft = {
+                    id: `AC${String(i + 1).padStart(3, '0')}`,
+                    callsign: callsigns[Math.floor(Math.random() * callsigns.length)] + Math.floor(Math.random() * 100),
+                    type: aircraftTypes[Math.floor(Math.random() * aircraftTypes.length)],
+                    lat: 40.7128 + (Math.random() - 0.5) * 2,
+                    lng: -74.0060 + (Math.random() - 0.5) * 2,
+                    altitude: Math.floor(Math.random() * 40000) + 5000,
+                    speed: Math.floor(Math.random() * 500) + 100,
+                    heading: Math.floor(Math.random() * 360),
+                    squawk: Math.floor(Math.random() * 7777).toString().padStart(4, '0'),
+                    lastSeen: new Date()
+                };
+
+                // Special handling for drones (lower altitude, slower speed)
+                if (aircraft.type === 'drone') {
+                    aircraft.altitude = Math.floor(Math.random() * 1000) + 100;
+                    aircraft.speed = Math.floor(Math.random() * 100) + 20;
+                }
+
+                aircraftData.push(aircraft);
+                addAircraftToMap(aircraft);
+            }
+        }
+
+        function addAircraftToMap(aircraft) {
+            const icon = window.aircraftIcons[aircraft.type] || window.aircraftIcons.unknown;
+            
+            const marker = L.marker([aircraft.lat, aircraft.lng], { icon })
+                .addTo(map)
+                .on('click', () => selectAircraft(aircraft));
+
+            // Add tooltip with basic info
+            marker.bindTooltip(`
+                <strong>${aircraft.callsign}</strong><br>
+                Alt: ${aircraft.altitude}ft<br>
+                Speed: ${aircraft.speed}kts
+            `, {
+                permanent: false,
+                direction: 'top',
+                className: 'aircraft-tooltip'
+            });
+
+            aircraftMarkers[aircraft.id] = marker;
+        }
+
+        function updateAircraftPositions() {
+            aircraftData.forEach(aircraft => {
+                // Simulate movement
+                const speed = aircraft.speed / 3600; // Convert to degrees per second (rough)
+                const headingRad = aircraft.heading * Math.PI / 180;
+                
+                aircraft.lat += Math.cos(headingRad) * speed * 0.0001;
+                aircraft.lng += Math.sin(headingRad) * speed * 0.0001;
+                
+                // Slight random variations
+                aircraft.heading += (Math.random() - 0.5) * 5;
+                aircraft.altitude += (Math.random() - 0.5) * 500;
+                aircraft.speed += (Math.random() - 0.5) * 20;
+                
+                // Keep within bounds
+                aircraft.heading = Math.max(0, Math.min(360, aircraft.heading));
+                aircraft.altitude = Math.max(100, Math.min(45000, aircraft.altitude));
+                aircraft.speed = Math.max(50, Math.min(600, aircraft.speed));
+                
+                // Update marker position
+                if (aircraftMarkers[aircraft.id]) {
+                    aircraftMarkers[aircraft.id].setLatLng([aircraft.lat, aircraft.lng]);
+                    
+                    // Update tooltip
+                    aircraftMarkers[aircraft.id].setTooltipContent(`
+                        <strong>${aircraft.callsign}</strong><br>
+                        Alt: ${Math.floor(aircraft.altitude)}ft<br>
+                        Speed: ${Math.floor(aircraft.speed)}kts
+                    `);
+                }
+                
+                aircraft.lastSeen = new Date();
+            });
+        }
+
+        function selectAircraft(aircraft) {
+            selectedAircraft = aircraft;
+            showAircraftInfo(aircraft);
+        }
+
+        function showAircraftInfo(aircraft) {
+            const infoPanel = document.getElementById('aircraft-info');
+            const aircraftId = document.getElementById('selected-aircraft-id');
+            const aircraftType = document.getElementById('selected-aircraft-type');
+            const aircraftDetails = document.getElementById('aircraft-details');
+
+            aircraftId.textContent = aircraft.callsign;
+            aircraftType.textContent = aircraft.type.toUpperCase();
+            aircraftType.className = `aircraft-type ${aircraft.type}`;
+
+            aircraftDetails.innerHTML = `
+                <div class="detail-item">
+                    <span class="detail-label">Altitude:</span>
+                    <span class="detail-value">${Math.floor(aircraft.altitude)} ft</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Speed:</span>
+                    <span class="detail-value">${Math.floor(aircraft.speed)} kts</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Heading:</span>
+                    <span class="detail-value">${Math.floor(aircraft.heading)}°</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Squawk:</span>
+                    <span class="detail-value">${aircraft.squawk}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Position:</span>
+                    <span class="detail-value">${aircraft.lat.toFixed(4)}, ${aircraft.lng.toFixed(4)}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">Last Seen:</span>
+                    <span class="detail-value">${aircraft.lastSeen.toLocaleTimeString()}</span>
+                </div>
+            `;
+
+            infoPanel.classList.add('visible');
+
+            // Auto-hide after 10 seconds
+            setTimeout(() => {
+                infoPanel.classList.remove('visible');
+            }, 10000);
+        }
+
+        function updateStatistics() {
+            const stats = {
+                total: aircraftData.length,
+                commercial: aircraftData.filter(a => a.type === 'commercial').length,
+                military: aircraftData.filter(a => a.type === 'military').length,
+                drone: aircraftData.filter(a => a.type === 'drone').length,
+                unknown: aircraftData.filter(a => a.type === 'unknown').length
+            };
+
+            document.getElementById('total-aircraft').textContent = stats.total;
+            document.getElementById('drone-count').textContent = stats.drone;
+            document.getElementById('military-count').textContent = stats.military;
+            document.getElementById('unknown-count').textContent = stats.unknown;
+        }
+
+        function assessThreatLevel() {
+            const droneCount = aircraftData.filter(a => a.type === 'drone').length;
+            const unknownCount = aircraftData.filter(a => a.type === 'unknown').length;
+            const militaryCount = aircraftData.filter(a => a.type === 'military').length;
+
+            const threatIndicator = document.getElementById('threat-indicator');
+            
+            let level = 'LOW';
+            let className = 'threat-low';
+
+            if (droneCount > 3 || unknownCount > 5) {
+                level = 'HIGH';
+                className = 'threat-high';
+            } else if (droneCount > 1 || unknownCount > 2 || militaryCount > 2) {
+                level = 'MEDIUM';
+                className = 'threat-medium';
+            }
+
+            threatIndicator.className = `threat-indicator ${className}`;
+            threatIndicator.innerHTML = `<div style="font-size: 16px;">${level}</div><div>THREAT</div>`;
+        }
+
+        function setupEventListeners() {
+            // Filter buttons
+            document.querySelectorAll('.control-btn[data-filter]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // Remove active class from all buttons
+                    document.querySelectorAll('.control-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    filterAircraft(this.dataset.filter);
+                });
+            });
+
+            // Deep scan button
+            document.getElementById('scan-btn').addEventListener('click', function() {
+                performDeepScan();
+            });
+
+            // Navigation buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                });
+            });
+
+            // Hide aircraft info when clicking elsewhere
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.aircraft-info') && !e.target.closest('.aircraft-marker')) {
+                    document.getElementById('aircraft-info').classList.remove('visible');
+                }
+            });
+        }
+
+        function filterAircraft(type) {
+            Object.keys(aircraftMarkers).forEach(id => {
+                const aircraft = aircraftData.find(a => a.id === id);
+                const marker = aircraftMarkers[id];
+                
+                if (type === 'all' || aircraft.type === type) {
+                    marker.setOpacity(1);
+                } else {
+                    marker.setOpacity(0.2);
+                }
+            });
+        }
+
+        function performDeepScan() {
+            const scanBtn = document.getElementById('scan-btn');
+            const originalText = scanBtn.innerHTML;
+            
+            scanBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning...';
+            scanBtn.disabled = true;
+
+            // Simulate deep scan process
+            setTimeout(() => {
+                // Add a few new "detected" aircraft
+                const newAircraft = {
+                    id: `AC${String(aircraftData.length + 1).padStart(3, '0')}`,
+                    callsign: 'STEALTH_' + Math.floor(Math.random() * 100),
+                    type: Math.random() > 0.5 ? 'drone' : 'unknown',
+                    lat: 40.7128 + (Math.random() - 0.5) * 1,
+                    lng: -74.0060 + (Math.random() - 0.5) * 1,
+                    altitude: Math.floor(Math.random() * 5000) + 500,
+                    speed: Math.floor(Math.random() * 150) + 50,
+                    heading: Math.floor(Math.random() * 360),
+                    squawk: '0000',
+                    lastSeen: new Date()
+                };
+
+                aircraftData.push(newAircraft);
+                addAircraftToMap(newAircraft);
+                
+                scanBtn.innerHTML = originalText;
+                scanBtn.disabled = false;
+                
+                // Flash the new aircraft
+                setTimeout(() => {
+                    if (aircraftMarkers[newAircraft.id]) {
+                        const marker = aircraftMarkers[newAircraft.id];
+                        marker.getElement().style.animation = 'pulse 1s ease-in-out 3';
+                    }
+                }, 100);
+                
+            }, 3000);
+        }
+
+        function openUAVPage() {
+            // Check if UAV page exists and transfer data
+            if (selectedAircraft && selectedAircraft.type === 'drone') {
+                // Prepare data for UAV page
+                const uavData = {
+                    aircraft: selectedAircraft,
+                    timestamp: new Date().toISOString(),
+                    source: 'CA4ISR_Mobile'
+                };
+                
+                // Store in localStorage for UAV page to access
+                localStorage.setItem('selectedUAV', JSON.stringify(uavData));
+                
+                // Open UAV page
+                window.open('uav.html', '_blank');
+            } else {
+                // Just open UAV page
+                window.open('uav.html', '_blank');
+            }
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+            }
+            if (wsConnection) {
+                wsConnection.close();
+            }
+        });
+
+        // Handle orientation changes
+        window.addEventListener('orientationchange', function() {
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                }
+            }, 100);
+        });
+    </script>
+</body>
+</html>
