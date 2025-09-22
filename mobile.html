@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <title>CA4ISR • Mobile UAV Observer</title>
+
+    <!-- Frameworks -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v7.4.0/ol.css">
+
+    <style>
+        :root {
+            /* Kali Nethunter + tar1090 inspired palette */
+            --bg: #0a0d10;
+            --panel: #111820;
+            --accent: #00d46e;
+            --accent-muted: #008f4a;
+            --text: #e5ffe5;
+            --danger: #ff3860;
+            --warning: #ffae00;
+            --info: #00aaff;
+        }
+        html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:'Roboto Mono','Courier New',monospace;touch-action:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+        #map{position:absolute;top:0;left:0;right:0;bottom:60px}
+        /* Bottom nav (mobile-OS like) */
+        .bottom-nav{position:absolute;bottom:0;left:0;right:0;height:60px;background:var(--panel);display:flex;justify-content:space-around;align-items:center;border-top:1px solid #1d2834}
+        .nav-btn{flex:1;text-align:center;color:var(--text);font-size:0.75rem}
+        .nav-btn svg{width:24px;height:24px;fill:var(--accent)}
+        .nav-btn.active svg{fill:var(--accent)}
+        /* Popup (drone detail) */
+        .ol-popup{background:var(--panel);border-radius:8px;border:1px solid var(--accent-muted);padding:10px;min-width:200px;color:var(--text);font-size:0.8rem;box-shadow:0 4px 10px rgba(0,0,0,0.6)}
+        .ol-popup:after,.ol-popup:before{top:100%;border:solid transparent;content:"";height:0;width:0;position:absolute;pointer-events:none}
+        .ol-popup:after{border-top-color:var(--panel);border-width:8px;left:50%;margin-left:-8px}
+        .ol-popup:before{border-top-color:var(--accent-muted);border-width:9px;left:50%;margin-left:-9px}
+        .btn-primary{--bs-btn-bg:var(--accent);--bs-btn-border-color:var(--accent);--bs-btn-hover-bg:var(--accent-muted);--bs-btn-hover-border-color:var(--accent-muted);color:#000}
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <!-- Bottom navigation -->
+    <nav class="bottom-nav">
+        <div class="nav-btn active" id="btnMap" onclick="switchToMap()">
+            <svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/></svg><br>Map
+        </div>
+        <div class="nav-btn" id="btnUAV" onclick="openUAVPage()">
+            <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v1h4l3 3-3 3h-4v1a3 3 0 0 1-6 0v-1H5L2 9l3-3h4V5a3 3 0 0 1 3-3z"/></svg><br>UAV Ops
+        </div>
+    </nav>
+
+    <!-- OpenLayers & Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/ol@v7.4.0/dist/ol.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        /* ===== Utilities ===== */
+        const DRONE_ICON = 'data:image/svg+xml;base64,'+
+            btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${encodeURIComponent('#00d46e')}"><path d="M12 2a2 2 0 0 1 2 2v1l2 .7 1-.7 2 .7 1-.7v3l-1 .7 1 2-.7 1 .7 2-1 .7v3l-1-.7-2 .7-1-.7-2 .7-1-.7v-1h-2v1l-1 .7-2-.7-1 .7-2-.7-1 .7v-3l1-.7-1-2 .7-1-.7-2 1-.7V4l1 .7 2-.7 1 .7 2-.7V4a2 2 0 0 1 2-2zm0 6a4 4 0 1 0 .001 8.001A4 4 0 0 0 12 8z"/></svg>`);
+
+        /* ===== Map Setup ===== */
+        const map = new ol.Map({
+            target:'map',
+            controls: ol.control.defaults({zoom:false, attribution:false, rotate:false}),
+            layers:[new ol.layer.Tile({source:new ol.source.OSM()})],
+            view:new ol.View({center:ol.proj.fromLonLat([51.3890,35.6892]),zoom:5,minZoom:2})
+        });
+
+        /* Vector layer to hold aircraft */
+        const aircraftSource = new ol.source.Vector();
+        const aircraftLayer = new ol.layer.Vector({
+            source: aircraftSource,
+            style: feature => {
+                const t = feature.get('type');
+                if(t==='drone'){
+                    return new ol.style.Style({
+                        image:new ol.style.Icon({src:DRONE_ICON,scale:0.8,anchor:[0.5,0.5]})
+                    });
+                }
+                // other aircraft → small circle coloured by altitude
+                const alt = feature.get('altitude')||0;
+                const hue = Math.min(alt/12000*240,240); // 0-240 deg hue (red→blue)
+                return new ol.style.Style({
+                    image:new ol.style.Circle({radius:5,fill:new ol.style.Fill({color:`hsl(${hue},100%,50%)`}),stroke:new ol.style.Stroke({color:'#fff',width:1})})
+                });
+            }
+        });
+        map.addLayer(aircraftLayer);
+
+        /* ===== Popup overlay ===== */
+        const popupContainer = document.createElement('div');
+        popupContainer.className='ol-popup';
+        const popup = new ol.Overlay({element:popupContainer,autoPan:{animation:{duration:250}}});
+        map.addOverlay(popup);
+
+        function showPopup(coord, aircraft){
+            popupContainer.innerHTML=`<strong>${aircraft.id}</strong><br>
+                Type: ${aircraft.type}<br>
+                Alt: ${Math.round(aircraft.altitude)}m<br>
+                Spd: ${Math.round(aircraft.speed)}km/h<br>
+                <button class="btn btn-sm btn-primary w-100 mt-1" onclick='handOff(${JSON.stringify(aircraft)})'>DETAILS</button>`;
+            popup.setPosition(coord);
+        }
+
+        /* ===== Data Handling ===== */
+        const flights = new Map();
+        async function fetchADS(){
+            try{
+                const r = await fetch('https://api.adsb.lol/v2/mil');
+                if(!r.ok) return;
+                const data = await r.json();
+                processArray(data,'military');
+            }catch(e){console.warn('ADS fetch fail',e);}
+        }
+        async function fetchFR24(){
+            try{
+                const r = await fetch('https://data-cloud.flightradar24.com/zones/fcgi/feed.js');
+                if(!r.ok) return;
+                const data = await r.json();
+                if(data && data.aircraft) processArray(Object.values(data.aircraft),'civilian');
+            }catch(e){console.warn('FR24 fetch fail',e);}
+        }
+        function processArray(arr,source){
+            arr.forEach(ac=>{
+                const lat=ac.lat||ac.latitude,lon=ac.lon||ac.longitude;
+                if(!lat||!lon) return;
+                const altitude=ac.alt||ac.altitude||0,speed=ac.speed||ac.gs||0;
+                let type='civilian';
+                if(source==='military') type='military';
+                else if(altitude<1000&&speed<200) type='drone';
+                const id=ac.icao||ac.id||`AC-${Date.now()}-${Math.random()}`;
+                flights.set(id,{id,lat,lon,altitude,speed,type,source});
+            });
+        }
+        function updateMap(){
+            aircraftSource.clear();
+            flights.forEach(ac=>{
+                const f=new ol.Feature({geometry:new ol.geom.Point(ol.proj.fromLonLat([ac.lon,ac.lat])),...ac});
+                aircraftSource.addFeature(f);
+            });
+        }
+        /* ===== Refresh loop ===== */
+        async function refresh(){
+            await Promise.all([fetchADS(),fetchFR24()]);
+            updateMap();
+        }
+        setInterval(refresh,4000); // 4s refresh
+        refresh();
+
+        /* ===== Interaction ===== */
+        map.on('singleclick',evt=>{
+            map.forEachFeatureAtPixel(evt.pixel,(feature)=>{
+                showPopup(evt.coordinate,feature.getProperties());
+            });
+        });
+
+        /* ===== Handoff to UAV page ===== */
+        function handOff(ac){
+            localStorage.setItem('selectedUAV',JSON.stringify(ac));
+            window.location.href='uav.html?drone='+encodeURIComponent(ac.id);
+        }
+        function openUAVPage(){
+            window.location.href='uav.html';
+        }
+        function switchToMap(){
+            popup.setPosition(undefined);
+        }
+    </script>
+</body>
+</html>

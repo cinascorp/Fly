@@ -1,0 +1,106 @@
+{
+  "system": {
+    "name": "Real-Time Flight Tracking System",
+    "version": "3.0.0",
+    "description": "Professional flight tracking system with real-time ADS-B and FlightRadar24 integration",
+    "classification": "CIVILIAN_GRADE",
+    "lastUpdated": "2024-12-19T12:00:00Z",
+    "securityLevel": "STANDARD",
+    "authorization": "FLIGHT_TRACKING_SYSTEM"
+  },
+  "operations": {
+    "missionTypes": [
+      "REAL_TIME_ADS_B_MONITORING",
+      "CIVILIAN_AIRCRAFT_TRACKING",
+      "COMMERCIAL_FLIGHT_MONITORING",
+      "PRIVATE_AIRCRAFT_TRACKING",
+      "CARGO_FLIGHT_MONITORING"
+    ],
+    "aircraftTypes": [
+      "COMMERCIAL",
+      "MILITARY", 
+      "PRIVATE",
+      "CARGO"
+    ],
+    "dataProcessing": [
+      "REAL_TIME_UPDATES",
+      "PERFORMANCE_OPTIMIZATION",
+      "GROUP_BASED_DISPLAY",
+      "MEMORY_MANAGEMENT"
+    ]
+  },
+  "dataSources": {
+    "adsb": {
+      "name": "ADS-B.lol Feed",
+      "endpoint": "https://api.adsb.lol/v2/mil",
+      "type": "AIRCRAFT_DATA",
+      "updateFrequency": "30",
+      "unit": "seconds",
+      "security": "STANDARD",
+      "authentication": "NONE_REQUIRED",
+      "dataFormat": "JSON",
+      "fields": [
+        "icao",
+        "lat",
+        "lon", 
+        "alt",
+        "speed",
+        "track",
+        "type",
+        "registration"
+      ]
+    },
+    "flightradar24": {
+      "name": "FlightRadar24 Feed",
+      "endpoint": "https://data-cloud.flightradar24.com/zones/fcgi/feed.js",
+      "type": "CIVILIAN_AIRCRAFT_DATA",
+      "updateFrequency": "30",
+      "unit": "seconds",
+      "security": "STANDARD",
+      "authentication": "NONE_REQUIRED",
+      "dataFormat": "JSON",
+      "fields": [
+        "icao",
+        "lat",
+        "lon",
+        "alt",
+        "gs",
+        "track",
+        "type",
+        "registration"
+      ]
+    }
+  },
+  "performance": {
+    "groupSize": 3000,
+    "maxAircraft": 50000,
+    "updateInterval": 30000,
+    "memoryLimit": 512,
+    "fpsTarget": 60
+  },
+  "map": {
+    "defaultCenter": [51.3890, 35.6892],
+    "defaultZoom": 6,
+    "maxZoom": 18,
+    "tileSource": "OpenStreetMap",
+    "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  },
+  "display": {
+    "aircraftColors": {
+      "commercial": "#0d6efd",
+      "military": "#fd7e14",
+      "private": "#6f42c1",
+      "cargo": "#198754"
+    },
+    "aircraftRadius": 6,
+    "strokeWidth": 2,
+    "strokeColor": "#ffffff"
+  },
+  "features": {
+    "autoRefresh": true,
+    "groupNavigation": true,
+    "performanceMonitoring": true,
+    "responsiveDesign": true,
+    "fontAwesome": true
+  }
+}

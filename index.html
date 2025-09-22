@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Real-Time Flight Tracking System</title>
+	
+	<!-- Bootstrap CSS -->
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+	
+	<!-- OpenLayers CSS -->
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v7.4.0/ol.css">
+	
+	<!-- Font Awesome CSS -->
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" integrity="sha512-9usAa10IRO0HhonpyAIVpjrylPvoDwiPUiKdWk5t3PyolY1cOd4DSE0Ga+ri4AuTroPR5aQvXU9xC6qOPnzFeg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+	
+	<style>
+		:root {
+			--bg: #f8f9fa;
+			--panel: #ffffff;
+			--text: #212529;
+			--border: #dee2e6;
+			--muted: #6c757d;
+			--primary: #0d6efd;
+			--success: #198754;
+			--warning: #ffc107;
+			--danger: #dc3545;
+			--info: #0dcaf0;
+			--light: #f8f9fa;
+			--dark: #212529;
+		}
+		
+		html, body {
+			height: 100%;
+			background: var(--bg);
+			color: var(--text);
+			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+		}
+		
+		#map {
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background: #e8f4f8;
+		}
+		
+		.ol-zoom, .ol-rotate {
+			filter: drop-shadow(0 0 2px rgba(0,0,0,0.1));
+		}
+		
+		/* Control Panel */
+		.control-panel {
+			position: fixed;
+			top: 10px;
+			left: 10px;
+			z-index: 1200;
+			background: var(--panel);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 20px;
+			min-width: 380px;
+			max-width: 480px;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+		}
+		
+		.panel-header {
+			display: flex;
+			align-items: center;
+			margin-bottom: 20px;
+			padding-bottom: 15px;
+			border-bottom: 1px solid var(--border);
+		}
+		
+		.panel-header i {
+			font-size: 24px;
+			color: var(--primary);
+			margin-right: 12px;
+		}
+		
+		.panel-header h5 {
+			margin: 0;
+			color: var(--dark);
+			font-weight: 600;
+		}
+		
+		.status-indicator {
+			display: inline-block;
+			width: 12px;
+			height: 12px;
+			border-radius: 50%;
+			margin-right: 8px;
+		}
+		
+		.status-active { background: var(--success); }
+		.status-inactive { background: var(--danger); }
+		.status-warning { background: var(--warning); }
+		
+		.control-button {
+			width: 100%;
+			margin: 8px 0;
+			padding: 12px 16px;
+			border-radius: 6px;
+			border: 1px solid var(--border);
+			font-weight: 500;
+			cursor: pointer;
+			transition: all 0.2s ease;
+			background: var(--panel);
+			color: var(--text);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		
+		.control-button:hover {
+			background: var(--light);
+			border-color: var(--primary);
+			transform: translateY(-1px);
+		}
+		
+		.control-button i {
+			margin-right: 8px;
+		}
+		
+		.btn-primary { 
+			background: var(--primary); 
+			color: white; 
+			border-color: var(--primary);
+		}
+		
+		.btn-primary:hover { 
+			background: #0b5ed7; 
+			border-color: #0a58ca;
+		}
+		
+		.btn-success { 
+			background: var(--success); 
+			color: white; 
+			border-color: var(--success);
+		}
+		
+		.btn-success:hover { 
+			background: #157347; 
+			border-color: #146c43;
+		}
+		
+		.btn-warning { 
+			background: var(--warning); 
+			color: var(--dark); 
+			border-color: var(--warning);
+		}
+		
+		.btn-warning:hover { 
+			background: #ffca2c; 
+			border-color: #ffc720;
+		 }
+		
+		.btn-danger { 
+			background: var(--danger); 
+			color: white; 
+			border-color: var(--danger);
+		}
+		
+		.btn-danger:hover { 
+			background: #bb2d3b; 
+			border-color: #b02a37;
+		}
+		
+		/* Aircraft List */
+		.aircraft-list {
+			position: fixed;
+			top: 10px;
+			right: 10px;
+			z-index: 1200;
+			background: var(--panel);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 20px;
+			width: 400px;
+			max-height: 80vh;
+			overflow-y: auto;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+		}
+		
+		.aircraft-list-header {
+			display: flex;
+			align-items: center;
+			margin-bottom: 20px;
+			padding-bottom: 15px;
+			border-bottom: 1px solid var(--border);
+		}
+		
+		.aircraft-list-header i {
+			font-size: 20px;
+			color: var(--primary);
+			margin-right: 10px;
+		}
+		
+		.aircraft-item {
+			padding: 12px;
+			margin: 8px 0;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--light);
+			transition: all 0.2s ease;
+		}
+		
+		.aircraft-item:hover {
+			background: var(--panel);
+			border-color: var(--primary);
+			transform: translateX(2px);
+		}
+		
+		.aircraft-id {
+			font-weight: 600;
+			color: var(--dark);
+			margin-bottom: 4px;
+		}
+		
+		.aircraft-info {
+			font-size: 0.9em;
+			color: var(--muted);
+			margin: 2px 0;
+		}
+		
+		.aircraft-type {
+			display: inline-block;
+			padding: 2px 8px;
+			border-radius: 12px;
+			font-size: 0.8em;
+			font-weight: 500;
+			margin: 4px 4px 4px 0;
+		}
+		
+		.type-commercial { background: #e3f2fd; color: #1976d2; }
+		.type-military { background: #fff3e0; color: #f57c00; }
+		.type-private { background: #f3e5f5; color: #7b1fa2; }
+		.type-cargo { background: #e8f5e8; color: #388e3c; }
+		
+		/* Map Controls */
+		.map-controls {
+			position: fixed;
+			bottom: 20px;
+			left: 20px;
+			z-index: 1200;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		
+		.map-control-btn {
+			width: 50px;
+			height: 50px;
+			border-radius: 50%;
+			border: 1px solid var(--border);
+			background: var(--panel);
+			color: var(--text);
+			cursor: pointer;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+			transition: all 0.2s ease;
+		}
+		
+		.map-control-btn:hover {
+			background: var(--primary);
+			color: white;
+			transform: scale(1.1);
+		}
+		
+		/* Performance Stats */
+		.performance-stats {
+			position: fixed;
+			bottom: 20px;
+			right: 20px;
+			z-index: 1200;
+			background: var(--panel);
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			padding: 15px;
+			min-width: 200px;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+	 }
+		
+		.stat-item {
+			display: flex;
+			justify-content: space-between;
+			margin: 5px 0;
+			font-size: 0.9em;
+		}
+		
+		.stat-label {
+			color: var(--muted);
+		}
+		
+		.stat-value {
+			font-weight: 600;
+			color: var(--dark);
+		}
+		
+		/* Loading Spinner */
+		.loading-spinner {
+			display: none;
+			position: fixed;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			z-index: 2000;
+			background: rgba(255,255,255,0.9);
+			padding: 20px;
+			border-radius: 8px;
+			box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+		}
+		
+		.spinner-border {
+			width: 3rem;
+			height: 3rem;
+		}
+		
+		/* Responsive Design */
+		@media (max-width: 768px) {
+			.control-panel, .aircraft-list {
+				position: relative;
+				width: 100%;
+				max-width: none;
+				margin: 10px;
+			}
+			
+			.map-controls {
+				bottom: 10px;
+				left: 10px;
+			}
+			
+			.performance-stats {
+				bottom: 10px;
+				right: 10px;
+			}
+		}
+	</style>
+</head>
+<body>
+	<div id="map"></div>
+	
+	<!-- Control Panel -->
+	<div class="control-panel">
+		<div class="panel-header">
+			<i class="fas fa-plane"></i>
+			<h5>Flight Control Center</h5>
+		</div>
+		
+		<div class="mb-3">
+			<div class="d-flex align-items-center mb-2">
+				<span class="status-indicator status-active"></span>
+				<small class="text-muted">ADS-B Feed</small>
+			</div>
+			<div class="d-flex align-items-center mb-2">
+				<span class="status-indicator status-active"></span>
+				<small class="text-muted">FlightRadar24</small>
+			</div>
+			<div class="d-flex align-items-center mb-2">
+				<span class="status-indicator status-warning"></span>
+				<small class="text-muted">Processing</small>
+			</div>
+		</div>
+		
+		<button class="control-button btn-primary" onclick="flightTracker.refreshData()">
+			<i class="fas fa-sync-alt"></i>
+			Refresh Data
+		</button>
+		
+		<button class="control-button btn-success" onclick="flightTracker.toggleAutoRefresh()">
+			<i class="fas fa-play"></i>
+			<span id="autoRefreshText">Auto Refresh</span>
+		</button>
+		
+		<button class="control-button btn-info" onclick="flightTracker.centerMap()">
+			<i class="fas fa-crosshairs"></i>
+			Center Map
+		</button>
+		
+		<button class="control-button btn-warning" onclick="flightTracker.clearMap()">
+			<i class="fas fa-trash"></i>
+			Clear Map
+		</button>
+		
+		<div class="mt-3">
+			<small class="text-muted">Last Update: <span id="lastUpdate">--</span></small>
+		</div>
+	</div>
+	
+	<!-- Aircraft List -->
+	<div class="aircraft-list">
+		<div class="aircraft-list-header">
+			<i class="fas fa-list"></i>
+			<h6 class="mb-0">Aircraft (0)</h6>
+		</div>
+		<div id="aircraftList">
+			<div class="text-center text-muted">No aircraft detected</div>
+		</div>
+	</div>
+	
+	<!-- Map Controls -->
+	<div class="map-controls">
+		<button class="map-control-btn" onclick="flightTracker.zoomIn()" title="Zoom In">
+			<i class="fas fa-plus"></i>
+		</button>
+		<button class="map-control-btn" onclick="flightTracker.zoomOut()" title="Zoom Out">
+			<i class="fas fa-minus"></i>
+		</button>
+		<button class="map-control-btn" onclick="flightTracker.resetView()" title="Reset View">
+			<i class="fas fa-home"></i>
+		</button>
+	</div>
+	
+	<!-- Performance Stats -->
+	<div class="performance-stats">
+		<div class="stat-item">
+			<span class="stat-label">Total Aircraft:</span>
+			<span class="stat-value" id="totalAircraft">0</span>
+		</div>
+		<div class="stat-item">
+			<span class="stat-label">Groups:</span>
+			<span class="stat-value" id="totalGroups">0</span>
+		</div>
+		<div class="stat-item">
+			<span class="stat-label">Memory:</span>
+			<span class="stat-value" id="memoryUsage">0 MB</span>
+		</div>
+		<div class="stat-item">
+			<span class="stat-label">FPS:</span>
+			<span class="stat-value" id="fps">0</span>
+		</div>
+	</div>
+	
+	<!-- Loading Spinner -->
+	<div class="loading-spinner" id="loadingSpinner">
+		<div class="spinner-border text-primary" role="status">
+			<span class="visually-hidden">Loading...</span>
+		</div>
+		<div class="mt-2">Loading flight data...</div>
+	</div>
+	
+	<!-- Bootstrap JS -->
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+	
+	<!-- OpenLayers JS -->
+	<script src="https://cdn.jsdelivr.net/npm/ol@v7.4.0/dist/ol.js"></script>
+	
+	<script>
+		class FlightTracker {
+			constructor() {
+				this.map = null;
+				this.aircraftLayer = null;
+				this.aircraft = new Map();
+				this.groups = new Map();
+				this.groupSize = 3000;
+				this.currentGroup = 0;
+				this.autoRefresh = false;
+				this.refreshInterval = null;
+				this.lastFrameTime = performance.now();
+				this.frameCount = 0;
+				this.fps = 0;
+				
+				this.init();
+			}
+			
+			init() {
+				this.initializeMap();
+				this.initializeLayers();
+				this.startPerformanceMonitoring();
+				this.updateStatus();
+			}
+			
+			initializeMap() {
+				// Create light map layer with OpenStreetMap
+				this.map = new ol.Map({
+					target: 'map',
+					layers: [
+						new ol.layer.Tile({
+							source: new ol.source.OSM({
+								url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+							})
+						})
+					],
+					view: new ol.View({
+						center: ol.proj.fromLonLat([51.3890, 35.6892]), // Iran center
+						zoom: 6,
+						maxZoom: 18
+					}),
+					controls: ol.control.defaults({
+						attribution: false,
+						rotate: false
+					})
+				});
+			}
+			
+			initializeLayers() {
+				// Aircraft layer with proper styling
+				this.aircraftLayer = new ol.layer.Vector({
+					source: new ol.source.Vector(),
+					style: (feature) => this.getAircraftStyle(feature),
+					zIndex: 10
+				});
+				
+				this.map.addLayer(this.aircraftLayer);
+			}
+			
+			getAircraftStyle(feature) {
+				const aircraft = feature.get('aircraft');
+				const type = aircraft.type || 'commercial';
+				
+				// Define colors for different aircraft types
+				const colors = {
+					commercial: '#0d6efd',
+					military: '#fd7e14',
+					private: '#6f42c1',
+					cargo: '#198754'
+				};
+				
+				const color = colors[type] || colors.commercial;
+				
+				return new ol.style.Style({
+					image: new ol.style.Circle({
+						radius: 6,
+						fill: new ol.style.Fill({color: color}),
+						stroke: new ol.style.Stroke({color: '#ffffff', width: 2})
+					})
+				});
+			}
+			
+			async refreshData() {
+				this.showLoading(true);
+				
+				try {
+					await Promise.all([
+						this.fetchADSData(),
+						this.fetchFlightRadarData()
+					]);
+					
+					this.updateMap();
+					this.updateAircraftList();
+					this.updateStatus();
+					
+				} catch (error) {
+					console.error('Error refreshing data:', error);
+				} finally {
+					this.showLoading(false);
+				}
+			}
+			
+			async fetchADSData() {
+				try {
+					const response = await fetch('https://api.adsb.lol/v2/mil', {
+						method: 'GET',
+						headers: {
+							'accept': 'application/json',
+							'User-Agent': 'FlightTracker/1.0'
+						}
+					});
+					
+					if (response.ok) {
+						const data = await response.json();
+						this.processADSData(data);
+					}
+				} catch (error) {
+					console.warn('ADS-B data fetch failed:', error);
+				}
+			}
+			
+			async fetchFlightRadarData() {
+				try {
+					const response = await fetch('https://data-cloud.flightradar24.com/zones/fcgi/feed.js', {
+						method: 'GET',
+						headers: {
+							'accept': 'application/json',
+							'User-Agent': 'FlightTracker/1.0'
+						}
+					});
+					
+					if (response.ok) {
+						const data = await response.json();
+						this.processFlightRadarData(data);
+					}
+				} catch (error) {
+					console.warn('FlightRadar24 data fetch failed:', error);
+				}
+			}
+			
+			processADSData(data) {
+				if (!data || !Array.isArray(data)) return;
+				
+				data.forEach(aircraft => {
+					if (this.isValidAircraft(aircraft)) {
+						const processedAircraft = this.processAircraft(aircraft, 'military');
+						this.aircraft.set(processedAircraft.id, processedAircraft);
+					}
+				});
+			}
+			
+			processFlightRadarData(data) {
+				if (!data || !data.aircraft) return;
+				
+				Object.values(data.aircraft).forEach(aircraft => {
+					if (this.isValidAircraft(aircraft)) {
+						const processedAircraft = this.processAircraft(aircraft, 'civilian');
+						this.aircraft.set(processedAircraft.id, processedAircraft);
+					}
+				});
+			}
+			
+			isValidAircraft(aircraft) {
+				return aircraft && 
+					   (aircraft.lat || aircraft.latitude) && 
+					   (aircraft.lon || aircraft.longitude) &&
+					   (aircraft.alt || aircraft.altitude !== undefined);
+			}
+			
+			processAircraft(aircraft, source) {
+				const lat = aircraft.lat || aircraft.latitude;
+				const lon = aircraft.lon || aircraft.longitude;
+				const alt = aircraft.alt || aircraft.altitude || 0;
+				const speed = aircraft.speed || aircraft.gs || 0;
+				const heading = aircraft.track || aircraft.heading || 0;
+				
+				// Determine aircraft type
+				let type = 'commercial';
+				if (source === 'military') {
+					type = 'military';
+				} else if (aircraft.icao && aircraft.icao.startsWith('A')) {
+					type = 'military';
+				} else if (aircraft.icao && aircraft.icao.startsWith('C')) {
+					type = 'cargo';
+				} else if (aircraft.icao && aircraft.icao.startsWith('N')) {
+					type = 'private';
+				}
+				
+				return {
+					id: aircraft.icao || aircraft.registration || `UNKNOWN_${Date.now()}`,
+					lat: parseFloat(lat),
+					lon: parseFloat(lon),
+					altitude: parseFloat(alt),
+					speed: parseFloat(speed),
+					heading: parseFloat(heading),
+					type: type,
+					source: source,
+					timestamp: Date.now(),
+					registration: aircraft.registration || 'N/A',
+					model: aircraft.model || 'Unknown'
+				};
+			}
+			
+			updateMap() {
+				// Clear existing features
+				this.aircraftLayer.getSource().clear();
+				
+				// Group aircraft for better performance
+				this.groupAircraft();
+				
+				// Add aircraft to map in current group
+				const currentGroupAircraft = this.groups.get(this.currentGroup) || [];
+				
+				currentGroupAircraft.forEach(aircraft => {
+					const feature = new ol.Feature({
+						geometry: new ol.geom.Point(ol.proj.fromLonLat([aircraft.lon, aircraft.lat])),
+						aircraft: aircraft
+					});
+					
+					this.aircraftLayer.getSource().addFeature(feature);
+				});
+			}
+			
+			groupAircraft() {
+				this.groups.clear();
+				const aircraftArray = Array.from(this.aircraft.values());
+				
+				// Group aircraft by the specified limit
+				for (let i = 0; i < aircraftArray.length; i += this.groupSize) {
+					const group = aircraftArray.slice(i, i + this.groupSize);
+					this.groups.set(this.groups.size, group);
+				}
+				
+				// Update display
+				document.getElementById('totalGroups').textContent = this.groups.size;
+				document.getElementById('totalAircraft').textContent = aircraftArray.length;
+			}
+			
+			nextGroup() {
+				if (this.currentGroup < this.groups.size - 1) {
+					this.currentGroup++;
+				} else {
+					this.currentGroup = 0;
+				}
+				this.updateMap();
+			}
+			
+			previousGroup() {
+				if (this.currentGroup > 0) {
+					this.currentGroup--;
+				} else {
+					this.currentGroup = this.groups.size - 1;
+				}
+				this.updateMap();
+			}
+			
+			updateAircraftList() {
+				const aircraftList = document.getElementById('aircraftList');
+				const currentGroupAircraft = this.groups.get(this.currentGroup) || [];
+				
+				if (currentGroupAircraft.length === 0) {
+					aircraftList.innerHTML = '<div class="text-center text-muted">No aircraft in current group</div>';
+					return;
+				}
+				
+				aircraftList.innerHTML = '';
+				
+				currentGroupAircraft.forEach(aircraft => {
+					const aircraftItem = document.createElement('div');
+					aircraftItem.className = 'aircraft-item';
+					aircraftItem.innerHTML = `
+						<div class="aircraft-id">
+							<i class="fas fa-plane me-2"></i>${aircraft.id}
+						</div>
+						<div class="aircraft-info">
+							<i class="fas fa-map-marker-alt me-1"></i>
+							${aircraft.lat.toFixed(4)}°N, ${aircraft.lon.toFixed(4)}°E
+						</div>
+						<div class="aircraft-info">
+							<i class="fas fa-arrow-up me-1"></i>
+							${Math.round(aircraft.altitude)}m | 
+							<i class="fas fa-tachometer-alt me-1"></i>
+							${Math.round(aircraft.speed)}km/h
+						</div>
+						<div class="aircraft-info">
+							<i class="fas fa-compass me-1"></i>
+							${Math.round(aircraft.heading)}° | 
+							<i class="fas fa-clock me-1"></i>
+							${new Date(aircraft.timestamp).toLocaleTimeString()}
+						</div>
+						<span class="aircraft-type type-${aircraft.type}">${aircraft.type.toUpperCase()}</span>
+					`;
+					aircraftList.appendChild(aircraftItem);
+				});
+				
+				// Add group navigation
+				if (this.groups.size > 1) {
+					const groupNav = document.createElement('div');
+					groupNav.className = 'd-flex justify-content-between align-items-center mt-3';
+					groupNav.innerHTML = `
+						<button class="btn btn-sm btn-outline-primary" onclick="flightTracker.previousGroup()">
+							<i class="fas fa-chevron-left"></i> Previous
+						</button>
+						<small class="text-muted">Group ${this.currentGroup + 1} of ${this.groups.size}</small>
+						<button class="btn btn-sm btn-outline-primary" onclick="flightTracker.nextGroup()">
+							Next <i class="fas fa-chevron-right"></i>
+						</button>
+					`;
+					aircraftList.appendChild(groupNav);
+				}
+			}
+			
+			updateStatus() {
+				const lastUpdate = new Date();
+				document.getElementById('lastUpdate').textContent = lastUpdate.toLocaleTimeString();
+			}
+			
+			toggleAutoRefresh() {
+				this.autoRefresh = !this.autoRefresh;
+				
+				if (this.autoRefresh) {
+					this.refreshInterval = setInterval(() => {
+						this.refreshData();
+					}, 30000); // Refresh every 30 seconds
+					document.getElementById('autoRefreshText').textContent = 'Stop Auto Refresh';
+				} else {
+					if (this.refreshInterval) {
+						clearInterval(this.refreshInterval);
+						this.refreshInterval = null;
+					}
+					document.getElementById('autoRefreshText').textContent = 'Auto Refresh';
+				}
+			}
+			
+			centerMap() {
+				this.map.getView().animate({
+					center: ol.proj.fromLonLat([51.3890, 35.6892]),
+					zoom: 6,
+					duration: 1000
+				});
+			}
+			
+			clearMap() {
+				this.aircraft.clear();
+				this.groups.clear();
+				this.aircraftLayer.getSource().clear();
+				this.updateAircraftList();
+				this.updateStatus();
+			}
+			
+			zoomIn() {
+				const view = this.map.getView();
+				const zoom = view.getZoom();
+				view.animate({
+					zoom: zoom + 1,
+					duration: 250
+				});
+			}
+			
+			zoomOut() {
+				const view = this.map.getView();
+				const zoom = view.getZoom();
+				view.animate({
+					zoom: zoom - 1,
+					duration: 250
+				});
+			}
+			
+			resetView() {
+				this.map.getView().animate({
+					center: ol.proj.fromLonLat([51.3890, 35.6892]),
+					zoom: 6,
+					duration: 1000
+				});
+			}
+			
+			showLoading(show) {
+				document.getElementById('loadingSpinner').style.display = show ? 'block' : 'none';
+			}
+			
+			startPerformanceMonitoring() {
+				const updatePerformance = () => {
+					const currentTime = performance.now();
+					this.frameCount++;
+					
+					if (currentTime - this.lastFrameTime >= 1000) {
+						this.fps = Math.round((this.frameCount * 1000) / (currentTime - this.lastFrameTime));
+						this.frameCount = 0;
+						this.lastFrameTime = currentTime;
+						
+						document.getElementById('fps').textContent = this.fps;
+						
+						// Update memory usage (approximate)
+						if (performance.memory) {
+							const memoryMB = Math.round(performance.memory.usedJSHeapSize / 1024 / 1024);
+							document.getElementById('memoryUsage').textContent = memoryMB + ' MB';
+						}
+					}
+					
+					requestAnimationFrame(updatePerformance);
+				};
+				
+				requestAnimationFrame(updatePerformance);
+			}
+		}
+		
+		// Global FlightTracker instance
+		let flightTracker;
+		
+		// Initialize system when page loads
+		document.addEventListener('DOMContentLoaded', function() {
+			flightTracker = new FlightTracker();
+		});
+	</script>
+</body>
+</html>
